@@ -17,6 +17,7 @@ namespace DumpsterDynasty
         public bool nestUpgraded;
         public bool recruited;
         public int trips;
+        public bool bottleCapUnread; // Optional: older saves already own the cap but have no unread marker.
         public int tripScrap;
         public int tripResident; // Optional: 0 is legacy; 1–3 encode resident slots.
         public float tripSeconds;
@@ -78,7 +79,7 @@ namespace DumpsterDynasty
             if (state == null || (state.version != 1 && state.version != CurrentVersion) ||
                 state.savedUtcTicks <= 0 || state.savedUtcTicks > DateTime.MaxValue.Ticks ||
                 state.scrap < 0 || state.food < 0 || state.food > 1 || state.trips < 0 ||
-                state.stashPlot < -1 || state.sortPlot < -1 ||
+                state.stashPlot < -1 || state.sortPlot < -1 || (state.bottleCapUnread && state.trips == 0) ||
                 (state.sortPlot >= 0 && !state.recruited) ||
                 (state.recruited && (!state.nestUpgraded || state.food != 0)) ||
                 (state.nestUpgraded && state.trips == 0) || (state.food > 0 && state.trips == 0) ||

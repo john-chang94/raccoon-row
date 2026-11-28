@@ -15,9 +15,9 @@ namespace DumpsterDynasty
         private static readonly Rect RightLeafUv = GateAtlasUv(46, 24, 42, 90);
         private static readonly Rect PostUv = GateAtlasUv(90, 14, 24, 100);
         private Texture2D gateAtlas;
-        private Texture2D furnishings;
+        private Texture2D furnishings, residentPoses, scenery;
         private const float NestLeft = 32f, NestTop = 419f;
-        private const float SortTransferSeconds = 1.65f;
+        private const float SortPickup = 0.38f, SortSetDown = 1.28f;
         private static readonly Rect NestDrawer = new Rect(2, 2, 164, 55);
         private static readonly Rect NestCanopy = new Rect(2, 59, 164, 20);
         private static readonly Rect[] NestMats =
@@ -29,6 +29,7 @@ namespace DumpsterDynasty
         private static readonly Rect WholeCookie = new Rect(8, 113, 12, 12);
         private static readonly Rect BittenCookie = new Rect(24, 113, 12, 12);
         private static readonly Rect Washer = new Rect(42, 113, 12, 12);
+        private static readonly Rect SortingPaw = new Rect(59, 113, 30, 14);
         private readonly ActorDraw[] drawOrder = new ActorDraw[3];
         public const int MobileTargetFrameRate = 60;
         private static readonly string UpgradeAction = $"Upgrade Nest Pile  •  {CourtyardModel.NestUpgradeCost} scrap";
@@ -46,27 +47,31 @@ namespace DumpsterDynasty
             public CourtyardModel.Raccoon Raccoon;
             public Texture2D Portrait;
             public bool Traveling;
+            public int Slot;
         }
         public CourtyardModel Model { get; private set; }
-        private GUIStyle heading, small, centered, lightCentered, tileTitle;
+        private GUIStyle heading, small, centered, lightCentered, tileTitle, badgeText;
         private bool collectionOpen, buildOpen;
+        private bool watchFirstSnack;
+        private float recruitNoticeUntil;
+
+        private bool AwaitingFirstSnack => watchFirstSnack && Model.StashPlot >= 0 &&
+            Model.CompletedTrips == 0 && Model.SnacksTaken == 0;
+        private bool SuggestFirstScavenge => Model.StashPlot >= 0 && Model.CompletedTrips == 0 &&
+            !AwaitingFirstSnack && Model.ScavengeStage == CourtyardModel.TripStage.None;
         private int selectedAnchor = -1;
         private CourtyardSaveStore saveStore;
         private int savedRevision;
         private long lastSavedUtc, pausedUtc;
         private float nextHeartbeat;
         private bool paused, saveIssue, recoveredBackup, showAwaySummary;
-        private static readonly int[] SkylineHeights = { 12, 25, 43, 29, 58, 43, 21, 32, 54, 30 };
         private static readonly Color Cream = new Color32(255, 246, 215, 255);
         private static readonly Color Ink = new Color32(55, 57, 46, 255);
         private static readonly Color Leaf = new Color32(91, 114, 74, 255);
         private static readonly Color PaleLeaf = new Color32(200, 214, 153, 255);
         private static readonly Color Wood = new Color32(113, 81, 63, 255);
         private static readonly Color Soil = new Color32(211, 186, 139, 255);
-        private static readonly Color SoilPatch = new Color32(199, 176, 129, 255);
-        private static readonly Color Fence = new Color32(163, 127, 93, 255);
         private static readonly Color Sky = new Color32(210, 224, 188, 255);
-        private static readonly Color Skyline = new Color32(162, 185, 157, 255);
         private static readonly Color Shadow = new Color32(166, 147, 105, 255);
         private static readonly Color LightWood = new Color32(182, 143, 96, 255);
         private static readonly Color CapBlue = new Color32(88, 143, 174, 255);
@@ -91,12 +96,16 @@ namespace DumpsterDynasty
 #else
             saveStore = new CourtyardSaveStore(System.IO.Path.Combine(Application.persistentDataPath, "RaccoonRow"));
 #endif
+            scenery = Resources.Load<Texture2D>("RaccoonRowScenery");
             gateAtlas = Resources.Load<Texture2D>(GateAtlasResource);
             furnishings = Resources.Load<Texture2D>("RaccoonRowFurnishings");
+            residentPoses = Resources.Load<Texture2D>("RaccoonRowResidentPoses");
             long now = System.DateTime.UtcNow.Ticks;
             var snapshot = saveStore?.Load(out recoveredBackup);
             if (snapshot != null) lastSavedUtc = snapshot.savedUtcTicks;
             Model = CourtyardModel.Restore(snapshot, now);
+            // A restored Stash is already discovered; its session snack counter resets on load.
+            watchFirstSnack = Model.StashPlot < 0;
             showAwaySummary = Model.AwayIncome > 0 || Model.TripCompletedWhileAway;
             Checkpoint(now);
         }
@@ -162,6 +171,8 @@ namespace DumpsterDynasty
             lightCentered = TextStyle(13, TextAnchor.MiddleCenter, FontStyle.Bold);
             lightCentered.normal.textColor = Cream;
             tileTitle = TextStyle(13, TextAnchor.MiddleLeft, FontStyle.Bold);
+            badgeText = TextStyle(10, TextAnchor.MiddleCenter, FontStyle.Bold);
+            badgeText.normal.textColor = Cream;
         }
 
         private static GUIStyle TextStyle(int size, TextAnchor alignment, FontStyle fontStyle = FontStyle.Normal)
@@ -235,16 +246,16 @@ namespace DumpsterDynasty
             {
                 bool traveling = slot == Model.TravelSlot;
                 if (!traveling || Model.ShowTraveler)
-                    AddActor(ref count, Model.ResidentAt(slot), PortraitFor(slot), traveling);
+                    AddActor(ref count, Model.ResidentAt(slot), PortraitFor(slot), slot, traveling);
             }
             for (int i = 0; i < count; i++)
-                DrawRaccoon(drawOrder[i].Raccoon, drawOrder[i].Portrait, drawOrder[i].Traveling);
+                DrawRaccoon(drawOrder[i].Raccoon, drawOrder[i].Portrait, drawOrder[i].Slot, drawOrder[i].Traveling);
         }
 
         private Texture2D PortraitFor(int slot) =>
             slot == 0 ? greenPortrait : slot == 1 ? orangePortrait : pipPortrait;
 
-        private void AddActor(ref int count, CourtyardModel.Raccoon raccoon, Texture2D portrait, bool traveling)
+        private void AddActor(ref int count, CourtyardModel.Raccoon raccoon, Texture2D portrait, int slot, bool traveling)
         {
             int i = count++;
             while (i > 0 && drawOrder[i - 1].Raccoon.Position.y > raccoon.Position.y)
@@ -252,7 +263,7 @@ namespace DumpsterDynasty
                 drawOrder[i] = drawOrder[i - 1];
                 i--;
             }
-            drawOrder[i] = new ActorDraw { Raccoon = raccoon, Portrait = portrait, Traveling = traveling };
+            drawOrder[i] = new ActorDraw { Raccoon = raccoon, Portrait = portrait, Slot = slot, Traveling = traveling };
         }
 
         private static void Box(float x, float y, float w, float h, Color color)
@@ -268,26 +279,13 @@ namespace DumpsterDynasty
         {
             Box(0, 0, 360, 640, Soil);
             Box(0, 0, 360, 195, Sky);
-            for (int i = 0; i < SkylineHeights.Length; i++)
-                Box(i * 38, 195 - SkylineHeights[i], 35, SkylineHeights[i], Skyline);
-
             Box(LeftHinge, 196, RightHinge - LeftHinge, GateGround - 196,
                 new Color32(171, 152, 115, 255));
-            Box(0, 191, LeftHinge, 66, Fence);
-            Box(RightHinge, 191, 360 - RightHinge, 66, Fence);
-            for (int x = 0; x < 360; x += 24)
-                if (x < LeftHinge || x >= RightHinge) Box(x, 192, 2, 65, Wood);
-            Box(0, 244, LeftHinge, 6, LightWood);
-            Box(RightHinge, 244, 360 - RightHinge, 6, LightWood);
-            Box(0, GateGround, LeftHinge, 5, Shadow);
-            Box(RightHinge, GateGround, 360 - RightHinge, 5, Shadow);
+            // Registered flat scenery stays beneath the gate, placement grid and all actors.
+            // Its transparent hinge-to-hinge opening leaves the crossing unobstructed.
+            if (scenery != null)
+                GUI.DrawTexture(new Rect(0, 0, 360, 512), scenery, ScaleMode.StretchToFill);
             DrawGate();
-
-            Box(20, 280, 44, 18, SoilPatch);
-            Box(292, 275, 43, 17, SoilPatch);
-            Box(45, 472, 33, 19, SoilPatch);
-            Box(293, 492, 26, 11, SoilPatch);
-            Weed(29, 289); Weed(323, 280); Weed(63, 480); Weed(308, 500);
         }
 
         private static Rect GateAtlasUv(float x, float y, float width, float height) =>
@@ -316,13 +314,6 @@ namespace DumpsterDynasty
             GUI.DrawTextureWithTexCoords(right, gateAtlas, RightLeafUv);
             GUI.DrawTextureWithTexCoords(new Rect(LeftHinge - 21, GateGround - 100, 24, 100), gateAtlas, PostUv);
             GUI.DrawTextureWithTexCoords(new Rect(RightHinge - 3, GateGround - 100, 24, 100), gateAtlas, PostUv);
-        }
-
-        private static void Weed(int x, int y)
-        {
-            Box(x, y - 7, 3, 9, Leaf);
-            Box(x - 4, y - 4, 3, 6, Leaf);
-            Box(x + 4, y - 3, 3, 5, Leaf);
         }
 
         private void DrawTop()
@@ -387,9 +378,21 @@ namespace DumpsterDynasty
         private void DrawFurnishing(Rect cell, Rect destination)
         {
             if (furnishings == null) return;
-            var uv = new Rect(cell.x / 256f, (128f - cell.yMax) / 128f,
-                cell.width / 256f, cell.height / 128f);
-            GUI.DrawTextureWithTexCoords(destination, furnishings, uv);
+            GUI.DrawTextureWithTexCoords(destination, furnishings, AtlasUv(cell));
+        }
+
+        // The furnishings sheet is 256 × 128; the resident sheet is 256 × 256.
+        private static Rect AtlasUv(Rect cell) =>
+            new Rect(cell.x / 256f, (128f - cell.yMax) / 128f, cell.width / 256f, cell.height / 128f);
+
+        private static Rect ResidentUv(Rect cell, bool flip = false) =>
+            new Rect((flip ? cell.xMax : cell.x) / 256f, (512f - cell.yMax) / 512f,
+                (flip ? -cell.width : cell.width) / 256f, cell.height / 512f);
+
+        private static Rect ResidentPoseCell(int slot, bool sleeping)
+        {
+            float column = 84f * slot;
+            return sleeping ? new Rect(column + 2, 1, 80, 49) : new Rect(column + 4, 54, 69, 69);
         }
 
         private static Rect CenteredArt(Vector2 center, float width, float height) =>
@@ -433,14 +436,84 @@ namespace DumpsterDynasty
                 else
                 {
                     DrawFurnishing(SortBench, new Rect(pos.x - 32, pos.y - 27, 64, 51));
+                    // The held washer is drawn exactly once, with the visitor's reach.
                     var visitor = Model.SortVisitor;
-                    float moved = visitor?.Activity == CourtyardModel.Activity.Sort
-                        ? Mathf.SmoothStep(0, 1, visitor.ActivityAge / SortTransferSeconds) : 0f;
-                    var prop = new Vector2(pos.x - 13 + 27 * moved, pos.y + 2 - 8 * Mathf.Sin(moved * Mathf.PI));
-                    DrawFurnishing(Washer, CenteredArt(prop, 10, 10));
+                    float at = visitor?.Activity == CourtyardModel.Activity.Sort ? visitor.ActivityAge : 0f;
+                    EvaluateSortingPose(pos, Model.ItemsSorted, at, out Vector2 washer, out bool held);
+                    if (!held) DrawFurnishing(Washer, CenteredArt(washer, 10, 10));
                 }
             }
             if (Model.IsPlacing) DrawSnapPoints();
+        }
+
+        public static void EvaluateSortingPose(Vector2 center, int itemsSorted, float age,
+            out Vector2 washer, out bool held)
+        {
+            // Alternating trays prevents a discontinuity when the counter advances at the end.
+            Vector2 source = center + new Vector2((itemsSorted & 1) == 0 ? -13 : 13, 2);
+            Vector2 destination = center + new Vector2((itemsSorted & 1) == 0 ? 13 : -13, 2);
+            held = age >= SortPickup && age < SortSetDown;
+            if (!held)
+            {
+                washer = age < SortPickup ? source : destination;
+                return;
+            }
+
+            float progress = Mathf.SmoothStep(0, 1, (age - SortPickup) / (SortSetDown - SortPickup));
+            washer = Vector2.Lerp(source, destination, progress)
+                - new Vector2(0, 7f * Mathf.Sin(Mathf.PI * progress));
+        }
+
+        public static Vector2 EvaluateSortingArm(Vector2 stance, Vector2 washer, float age, bool held,
+            out Vector2 shoulder, out Vector2 lean)
+        {
+            float reach = held ? 1f : age < SortPickup ? Mathf.SmoothStep(0, 1, age / SortPickup) :
+                Mathf.SmoothStep(1, 0, (age - SortSetDown) / (CourtyardModel.SortSeconds - SortSetDown));
+            // Three authored bends keep the paw contacts and tail root fixed.
+            // Only the upper coat bends; the complete figure is never slid off its feet.
+            float distance = Mathf.InverseLerp(20, 50, stance.x - washer.x);
+            float bend = Mathf.Round(Mathf.Lerp(3f, 9f, distance) * reach / 4.5f) * 4.5f;
+            lean = new Vector2(-bend, 0);
+            shoulder = stance + lean + new Vector2(-8f, -23f);
+            Vector2 restPaw = stance + new Vector2(-15f, -14);
+            return Vector2.Lerp(restPaw, washer, reach);
+        }
+
+        private void DrawSorter(CourtyardModel.Raccoon raccoon, int slot, Texture2D portrait)
+        {
+            var center = CourtyardModel.PlotCenter(Model.SortPlot, CourtyardGrid.Building.Sort);
+            float age = raccoon.ActivityAge;
+            Vector2 stance = raccoon.Position;
+            EvaluateSortingPose(center, Model.ItemsSorted, age, out Vector2 washer, out bool held);
+            Vector2 paw = EvaluateSortingArm(stance, washer, age, held, out Vector2 shoulder, out Vector2 lean);
+            if (residentPoses != null)
+            {
+                int bend = Mathf.RoundToInt(-lean.x / 4.5f);
+                // Complete lower-body silhouette with the bench-side arm omitted.
+                DrawResidentFigure(stance, ResidentFigureCell(slot, bend, true), false);
+            }
+            else
+            {
+                if (portrait != null)
+                    GUI.DrawTexture(new Rect(stance.x - 25, stance.y - 54, 50, 54),
+                        portrait, ScaleMode.ScaleToFit, true);
+                if (held) DrawFurnishing(Washer, CenteredArt(washer, 10, 10));
+                return;
+            }
+
+            Vector2 direction = paw - shoulder;
+            float units = direction.magnitude / 20f;
+            if (units > 0.01f)
+            {
+                Matrix4x4 matrix = GUI.matrix;
+                var angle = Quaternion.Euler(0, 0, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg);
+                // Compose in yard coordinates, preserving the portrait scale and safe-area origin.
+                GUI.matrix = matrix * Matrix4x4.TRS(new Vector3(shoulder.x, shoulder.y, 0),
+                    angle, Vector3.one);
+                DrawFurnishing(SortingPaw, new Rect(-3 * units, -7, 30 * units, 14));
+                GUI.matrix = matrix;
+            }
+            if (held) DrawFurnishing(Washer, CenteredArt(washer, 10, 10));
         }
 
         private void DrawSnapPoints()
@@ -481,29 +554,73 @@ namespace DumpsterDynasty
             }
         }
 
-        private void DrawRaccoon(CourtyardModel.Raccoon raccoon, Texture2D portrait, bool traveling = false)
+        public static int WalkFrame(float age) => Mathf.FloorToInt(Mathf.Repeat(age, 1f) * 4f);
+
+        public static Rect ResidentFigureCell(int slot, int frame = -1, bool sorting = false)
+        {
+            int index = sorting ? 15 + slot * 3 + frame : frame < 0 ? slot : 3 + slot * 4 + frame;
+            return new Rect((index % 4) * 64, 128 + (index / 4) * 64, 64, 64);
+        }
+
+        private void DrawWalker(Vector2 position, CourtyardModel.Raccoon raccoon, int slot, bool standing)
+        {
+            bool moving = !standing && raccoon.WalkVelocity.sqrMagnitude > 1;
+            int frame = moving ? WalkFrame(raccoon.WalkAge) : -1;
+            bool left = !standing && raccoon.FacesLeft;
+            // Four equal authored poses: continuous coat/hip/leg silhouettes, with
+            // modest stride and rounded paws. Model speed, routes and phase are unchanged.
+            DrawResidentFigure(position, ResidentFigureCell(slot, frame), left);
+        }
+
+        private void DrawResidentFigure(Vector2 position, Rect cell, bool left)
+        {
+            // Original full-body source pivot (200,388), uniform .135 scale.
+            // Mirroring about source x=200 preserves the same yard/blanket datum.
+            GUI.DrawTextureWithTexCoords(new Rect(position.x - 27, position.y - 52.38f, 54, 54),
+                residentPoses, ResidentUv(cell, left));
+        }
+
+        private void DrawRaccoon(CourtyardModel.Raccoon raccoon, Texture2D portrait, int slot, bool traveling)
         {
             Vector2 pos = raccoon.Position;
             bool sleeping = !traveling && raccoon.Activity == CourtyardModel.Activity.Rest;
             bool seated = !traveling && raccoon.Activity == CourtyardModel.Activity.EatCookie;
             bool pickingUp = !traveling && raccoon.Activity == CourtyardModel.Activity.PickUpCookie;
-            float bob = sleeping || seated || pickingUp ? 0f : Mathf.Sin(Time.time * 8) * 2f;
-            Box(pos.x - 15, pos.y - 4, 30, 6, Shadow);
-            if (portrait != null)
+            bool usePose = residentPoses != null && (sleeping || seated);
+            bool sorting = !traveling && raccoon.Activity == CourtyardModel.Activity.Sort;
+            float bob = sleeping || seated || pickingUp || sorting ? 0f : Mathf.Sin(Time.time * 8) * 2f;
+
+            if (!sleeping) Box(pos.x - 15, pos.y - 4, 30, 6, Shadow);
+            if (usePose)
             {
-                // Use a lower silhouette to mark a pose without replacing the approved portrait art.
+                // A soft breath grows up from the blanket rather than moving the paws on it.
+                float breath = sleeping ? 0.9f * Mathf.Sin(raccoon.ActivityAge * 2.9f) : 0f;
+                float height = sleeping ? 33f + breath : 46f;
+                float width = sleeping ? 54f : 46f;
+                GUI.DrawTextureWithTexCoords(new Rect(pos.x - width / 2f, pos.y - height + 2, width, height),
+                    residentPoses, ResidentUv(ResidentPoseCell(slot, sleeping)));
+            }
+            else if (sorting)
+                DrawSorter(raccoon, slot, portrait);
+            else if (residentPoses != null)
+                DrawWalker(pos, raccoon, slot, pickingUp);
+            else if (portrait != null)
+            {
                 float height = sleeping ? 36 : seated || pickingUp ? 45 : 54;
                 GUI.DrawTexture(new Rect(pos.x - 25, pos.y - height + bob, 50, height),
                     portrait, ScaleMode.ScaleToFit, true);
             }
             if (sleeping)
             {
-                Box(pos.x + 15, pos.y - 38, 23, 17, Cream);
-                GUI.Label(new Rect(pos.x + 15, pos.y - 39, 23, 18), "z z", centered);
+                var hint = new Rect(pos.x + 12, pos.y - 39, 22, 15);
+                GUI.Label(hint, "z z", centered);
             }
             if (!traveling && raccoon.HasCookie)
             {
-                var hand = pos + new Vector2(14, -16 + bob);
+                Vector2 hand = usePose && seated
+                    ? pos + new Vector2(-1, -16 - Mathf.Sin(raccoon.ActivityAge * 5) * 1.25f)
+                    : pos + new Vector2(!pickingUp && raccoon.FacesLeft && residentPoses != null ? -14 : 14,
+                        -16 + (residentPoses == null ? bob : 0));
                 if (pickingUp)
                 {
                     // Use the same art-space anchor as the stocked crate for a continuous handoff.
@@ -511,7 +628,7 @@ namespace DumpsterDynasty
                     hand = Vector2.Lerp(tray, hand, Mathf.SmoothStep(0, 1, raccoon.ActivityAge / 0.45f));
                 }
                 bool bitten = seated && raccoon.ActivityAge > 1.05f;
-                DrawCookie(hand, 12, bitten);
+                DrawCookie(hand, usePose && seated ? 13 : 12, bitten);
             }
         }
 
@@ -655,11 +772,16 @@ namespace DumpsterDynasty
             bool tripActive = Model.ScavengeStage != CourtyardModel.TripStage.None;
             bool canScavenge = Model.CanStartScavenge;
             bool placing = Model.IsPlacing;
-            if (YardButton(scavenge, tripActive ? "Away" : canScavenge ? "Scavenge" : "Busy", YardIcon.Gate, enabled: canScavenge))
+            bool growthAvailable = Model.CanUpgradeNest || Model.CanRecruit;
+            bool suggestBuild = (Model.StashPlot < 0 && Model.Scrap >= CourtyardModel.SnackCost) || Model.CanBuildSort;
+            if (YardButton(scavenge, tripActive ? "Away" : canScavenge ? "Scavenge" : "Busy", YardIcon.Gate,
+                primary: !placing && !buildOpen && !collectionOpen && !growthAvailable && SuggestFirstScavenge,
+                enabled: canScavenge))
                 Model.TryStartScavenge();
 
             if (YardButton(build, placing ? "Cancel" : buildOpen ? "Close" : "Build",
-                placing ? YardIcon.None : YardIcon.Build, primary: !placing && !collectionOpen))
+                placing ? YardIcon.None : YardIcon.Build,
+                primary: !placing && !collectionOpen && (buildOpen || (!growthAvailable && suggestBuild))))
             {
                 if (placing)
                 {
@@ -678,8 +800,17 @@ namespace DumpsterDynasty
                 primary: collectionOpen, enabled: !placing && Model.HasBottleCap))
             {
                 collectionOpen = !collectionOpen;
+                if (collectionOpen) Model.MarkBottleCapSeen();
                 buildOpen = false;
                 return;
+            }
+
+            if (repainting && !collectionOpen && !placing && Model.IsBottleCapUnread)
+            {
+                // Visually attached to the dock; no extra button, interruption or hit target.
+                var badge = new Rect(collection.xMax - 32, collection.y + 3, 29, 15);
+                Box(badge.x, badge.y, badge.width, badge.height, DeepLeaf);
+                GUI.Label(badge, "New", badgeText);
             }
 
             if (placing)
@@ -714,15 +845,16 @@ namespace DumpsterDynasty
             var contextual = new Rect(23, 505, 314, 47);
             if (Model.CanUpgradeNest)
             {
-                if (YardButton(contextual, UpgradeAction)) Model.TryUpgradeNest();
+                if (YardButton(contextual, UpgradeAction, primary: !collectionOpen)) Model.TryUpgradeNest();
             }
             else if (Model.CanRecruit)
             {
-                if (YardButton(contextual, RecruitAction)) Model.TryRecruit();
+                if (YardButton(contextual, RecruitAction, primary: !collectionOpen) && Model.TryRecruit())
+                    recruitNoticeUntil = Time.unscaledTime + 6f;
             }
             else if (repainting)
             {
-                string status = "Build a Snack Stash for your crew";
+                string status = null;
                 if (Model.SortPlot >= 0)
                 {
                     if (hudSorted != Model.ItemsSorted)
@@ -733,11 +865,20 @@ namespace DumpsterDynasty
                     status = sortedText;
                 }
                 else if (Model.Recruit != null)
-                    status = Model.CanBuildSort ? "Build a Sort Station for your crew" : RecruitedStatus;
-                else if (Model.StashPlot >= 0)
-                    status = Model.SnacksTaken == 0 ? "Watch your crew find the Snack Stash" : "A raccoon found a snack!";
-                Box(14, 507, 332, 40, Cream);
-                GUI.Label(new Rect(24, 508, 312, 38), status, centered);
+                    status = Model.CanBuildSort ? "Build a Sort Station for your crew" :
+                        Time.unscaledTime < recruitNoticeUntil ? RecruitedStatus : null;
+                else if (SuggestFirstScavenge)
+                    status = "Scavenge for scrap to grow your yard";
+                else if (!tripActive && AwaitingFirstSnack)
+                    status = "Watch your crew find the Snack Stash";
+                else if (Model.StashPlot < 0 && Model.Scrap >= CourtyardModel.SnackCost)
+                    status = "Build a Snack Stash for your crew";
+                // Keep the available growth action above these hints; completed discoveries stay quiet.
+                if (status != null)
+                {
+                    Box(14, 507, 332, 40, Cream);
+                    GUI.Label(new Rect(24, 508, 312, 38), status, centered);
+                }
             }
         }
 

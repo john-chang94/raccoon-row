@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="2048" viewBox="0 0 360 512">
+  <title>Raccoon Row — quiet courtyard scenery</title>
+  <desc>Flat editable scenery registered to the 360-wide courtyard. The gate opening at x138–222 stays clear. No paths, gradients or foliage masses.</desc>
+  <!-- Distant silhouettes: muted, uneven rooflines, no dark foreground outline. -->
+  <g id="distant-rooftops" fill="#b4c5a7">
+    <path d="M0 193V166L16 165V155L29 156V164H41V190Z"/>
+    <path d="M54 193V151L66 150V139L78 140V149L94 150V193Z"/>
+    <path d="M116 193V147L132 148V137L149 136V150L161 151V193Z"/>
+    <path d="M184 193V160L195 159V146L209 147V159L225 158V193Z"/>
+    <path d="M256 193V147L270 148V137L283 138V151L300 150V193Z"/>
+    <path d="M319 193V164L332 164V150L347 151V161L360 160V193Z"/>
+  </g>
+  <!-- A few nearer roofs and window marks, lower contrast than the gate. -->
+  <g id="near-rooftops" stroke="#8da58e" stroke-width=".7" stroke-linejoin="round">
+    <path fill="#9db49d" d="M-3 194L-2 176L25 175L26 194ZM29 194L30 161L61 160L62 194ZM67 194L67 173L92 172L93 194ZM96 194L97 153L125 152L126 194ZM132 194L132 170L164 169L165 194ZM174 194L175 163L205 164L205 194ZM212 194L213 177L238 176L239 194ZM245 194L246 156L275 155L276 194ZM282 194L283 172L312 173L312 194ZM318 194L319 161L347 160L348 194ZM353 194L353 177L362 177V194Z"/>
+    <path fill="#b2baa1" stroke="none" d="M32 163L59 162V165L32 166ZM99 155L123 154V157L99 158ZM177 166L203 167V169L177 168ZM248 158L273 157V160L248 161ZM321 163L345 162V165L321 166Z"/>
+    <path fill="#8fa996" d="M40 160L40 150L51 150L52 160ZM104 151L105 143L116 142L117 151ZM326 160L327 150L339 150L339 159Z"/>
+    <path fill="#849f8b" d="M37 150L46 145L55 150ZM102 143L110 139L119 142ZM324 150L333 145L342 150Z"/>
+    <path fill="#b0b69b" d="M183 163V157H188V163ZM259 154L260 144L264 144L265 154Z"/>
+  </g>
+  <g id="quiet-windows" fill="#c9ceb0">
+
+    <path d="M6 182l3 -.2v4l-3 .1Z"/>
+    <path d="M14 182l3 -.2v4l-3 .1Z"/>
+    <path d="M37 171l3 -.2v4l-3 .1Z"/>
+    <path d="M37 180l3 .1v4h-3Z"/>
+    <path d="M45 171l3 -.2v4l-3 .1Z"/>
+    <path d="M45 180l3 .1v4h-3Z"/>
+    <path d="M53 171l3 -.2v4l-3 .1Z"/>
+    <path d="M53 180l3 .1v4h-3Z"/>
+    <path d="M74 180l3 -.2v4l-3 .1Z"/>
+    <path d="M82 180l3 -.2v4l-3 .1Z"/>
+    <path d="M103 165l3 -.2v4l-3 .1Z"/>
+    <path d="M103 174l3 .1v4h-3Z"/>
+    <path d="M111 165l3 -.2v4l-3 .1Z"/>
+    <path d="M111 174l3 .1v4h-3Z"/>
+    <path d="M140 178l3 -.2v4l-3 .1Z"/>
+    <path d="M148 178l3 -.2v4l-3 .1Z"/>
+    <path d="M182 176l3 -.2v4l-3 .1Z"/>
+    <path d="M182 185l3 .1v4h-3Z"/>
+    <path d="M190 176l3 -.2v4l-3 .1Z"/>
+    <path d="M190 185l3 .1v4h-3Z"/>
+    <path d="M252 170l3 -.2v4l-3 .1Z"/>
+    <path d="M252 179l3 .1v4h-3Z"/>
+    <path d="M260 170l3 -.2v4l-3 .1Z"/>
+    <path d="M260 179l3 .1v4h-3Z"/>
+    <path d="M290 181l3 -.2v4l-3 .1Z"/>
+    <path d="M298 181l3 -.2v4l-3 .1Z"/>
+    <path d="M325 172l3 -.2v4l-3 .1Z"/>
+    <path d="M325 181l3 .1v4h-3Z"/>
+    <path d="M333 172l3 -.2v4l-3 .1Z"/>
+    <path d="M333 181l3 .1v4h-3Z"/>
+  </g>
+  <!-- Two separate fence runs preserve the original hinge-to-hinge opening. -->
+  <g id="fence-contact" fill="#baa578">
+    <path d="M0 253Q40 251 76 254T138 254V260Q105 259 76 261T0 260Z"/>
+    <path d="M222 254Q260 252 296 254T360 253V260Q323 261 295 259T222 260Z"/>
+  </g>
+  <g id="fence-boards" stroke="#80684f" stroke-width="1.15" stroke-linejoin="round">
+
+    <path fill="#b49770" d="M0 255L0.4 196Q4 192 10 193L19.4 194L20 255Z"/>
+    <path fill="#b99b73" d="M20 255L20.4 194Q24 190 30 191L39.4 192L40 255Z"/>
+    <path fill="none" stroke="#9c805e" stroke-width=".8" stroke-linecap="round" d="M26 203q-1 8 0 16m5 6q1 6 0 10"/>
+    <path fill="#b0936e" d="M40 255L40.4 195Q44 191 50 192L59.4 193L60 255Z"/>
+    <path fill="#b79a72" d="M60 255L60.4 197Q64 193 70 194L79.4 195L80 255Z"/>
+    <path fill="none" stroke="#9c805e" stroke-width=".8" stroke-linecap="round" d="M66 206q-1 8 0 16m5 6q1 6 0 10"/>
+    <path fill="#b49770" d="M80 255L80.4 195Q84 191 90 192L99.4 193L100 255Z"/>
+    <path fill="#b99b73" d="M100 255L100.4 194Q104 190 110 191L119.4 192L120 255Z"/>
+    <path fill="none" stroke="#9c805e" stroke-width=".8" stroke-linecap="round" d="M106 203q-1 8 0 16m5 6q1 6 0 10"/>
+    <path fill="#b0936e" d="M120 255L120.4 196Q124 192 130 193L137.4 194L138 255Z"/>
+    <path fill="#b99b73" d="M222 255L222.4 197Q226 193 232 194L241.4 195L242 255Z"/>
+    <path fill="#b0936e" d="M242 255L242.4 195Q246 191 252 192L261.4 193L262 255Z"/>
+    <path fill="none" stroke="#9c805e" stroke-width=".8" stroke-linecap="round" d="M248 204q-1 8 0 16m5 6q1 6 0 10"/>
+    <path fill="#b79a72" d="M262 255L262.4 194Q266 190 272 191L281.4 192L282 255Z"/>
+    <path fill="#b49770" d="M282 255L282.4 196Q286 192 292 193L301.4 194L302 255Z"/>
+    <path fill="none" stroke="#9c805e" stroke-width=".8" stroke-linecap="round" d="M288 205q-1 8 0 16m5 6q1 6 0 10"/>
+    <path fill="#b99b73" d="M302 255L302.4 196Q306 192 312 193L321.4 194L322 255Z"/>
+    <path fill="#b0936e" d="M322 255L322.4 194Q326 190 332 191L341.4 192L342 255Z"/>
+    <path fill="none" stroke="#9c805e" stroke-width=".8" stroke-linecap="round" d="M328 203q-1 8 0 16m5 6q1 6 0 10"/>
+    <path fill="#b79a72" d="M342 255L342.4 195Q346 191 352 192L359.4 193L360 255Z"/>
+  </g>
+  <g id="fence-rails" fill="#c3a47a" stroke="#927653" stroke-width=".9" stroke-linejoin="round">
+    <path d="M0 240Q36 239 70 240T138 240V246Q104 245 70 246T0 246Z"/>
+    <path d="M222 240Q255 239 289 240T360 240V246Q324 245 290 246T222 246Z"/>
+  </g>
+  <g id="rail-pegs" fill="#8c7255">
+
+    <circle cx="10" cy="243" r=".8"/>
+    <circle cx="50" cy="243" r=".8"/>
+    <circle cx="90" cy="243" r=".8"/>
+    <circle cx="130" cy="243" r=".8"/>
+    <circle cx="232" cy="243" r=".8"/>
+    <circle cx="272" cy="243" r=".8"/>
+    <circle cx="312" cy="243" r=".8"/>
+    <circle cx="352" cy="243" r=".8"/>
+  </g>
+  <!-- Four isolated irregular patches; never connected into a trail. -->
+  <g id="ground-patches">
+    <path fill="#c9b383" d="M19 287Q22 282 33 282Q40 277 50 281Q60 280 65 285Q69 291 59 294Q48 299 38 296Q26 298 20 293Q16 291 19 287Z"/>
+    <path fill="#bbba8e" d="M292 282Q296 276 306 277Q314 273 326 277Q336 277 337 282Q340 288 329 290Q319 294 310 291Q298 293 293 288Q288 286 292 282Z"/>
+    <path fill="#c5b184" d="M44 480Q48 474 57 475Q65 471 75 476Q82 478 79 484Q75 489 65 488Q56 492 48 487Q42 486 44 480Z"/>
+    <path fill="#b9b78a" d="M292 497Q297 493 304 494Q313 490 319 495Q325 500 317 503Q310 507 302 504Q290 505 292 497Z"/>
+  </g>
+  <!-- Three curved strands per clump, with slightly different gestures. -->
+  <g id="sparse-weeds" fill="none" stroke="#7d8f5f" stroke-width="1.65" stroke-linecap="round">
+    <path d="M27 289Q26 284 22 282M30 289Q29 282 32 278M33 289Q34 284 38 282"/>
+    <path d="M319 281Q318 277 315 275M323 281Q321 274 325 270M326 281Q327 277 330 275"/>
+    <path d="M59 481Q58 477 55 475M63 481Q62 475 65 471M66 481Q67 477 70 475"/>
+    <path d="M304 501Q303 497 300 495M308 501Q307 494 310 491M311 501Q312 497 315 495"/>
+  </g>
+</svg>

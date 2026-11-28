@@ -14,6 +14,7 @@ namespace DumpsterDynasty
         public const string ZoneName = "Back Alley";
         public const string FirstFindName = "Blue Bottle Cap";
         public const float EatSeconds = 2.1f;
+        public const float SortSeconds = 1.8f;
         private static readonly Vector2[] NestSpots =
         {
             new Vector2(67, 488), new Vector2(116, 467), new Vector2(170, 489)
@@ -33,6 +34,14 @@ namespace DumpsterDynasty
         public int AwayIncome { get; private set; }
         public bool TripCompletedWhileAway { get; private set; }
         public bool HasBottleCap { get; private set; }
+        public bool IsBottleCapUnread { get; private set; }
+
+        public void MarkBottleCapSeen()
+        {
+            if (!IsBottleCapUnread) return;
+            IsBottleCapUnread = false;
+            ProgressRevision++;
+        }
         public bool LastTripFoundBottleCap { get; private set; }
         private const float GateApproachDistance = 27f;
         private const float GateSwingSeconds = 0.3f;
@@ -153,7 +162,8 @@ namespace DumpsterDynasty
         {
             version = CourtyardSaveStore.CurrentVersion, savedUtcTicks = utcTicks, scrap = Scrap, food = Food, stashPlot = StashPlot,
             sortPlot = SortPlot, nestUpgraded = IsNestUpgraded, recruited = Recruit != null,
-            trips = CompletedTrips, tripScrap = pendingScrap, tripSeconds = ScavengeRemaining, tripResident = travelSlot + 1
+            trips = CompletedTrips, tripScrap = pendingScrap, tripSeconds = ScavengeRemaining, tripResident = travelSlot + 1,
+            bottleCapUnread = IsBottleCapUnread
         };
 
         public static CourtyardModel Restore(CourtyardSnapshot state, long utcTicks, System.Func<float> roll = null)
@@ -167,6 +177,7 @@ namespace DumpsterDynasty
             yard.IsNestUpgraded = state.nestUpgraded;
             yard.CompletedTrips = state.trips;
             yard.HasBottleCap = state.trips > 0;
+            yard.IsBottleCapUnread = yard.HasBottleCap && state.bottleCapUnread;
             if (state.recruited) yard.SpawnRecruit();
             yard.pendingScrap = state.tripScrap;
             yard.ScavengeRemaining = state.tripSeconds;
@@ -218,6 +229,28 @@ namespace DumpsterDynasty
             public Vector2 Position { get; internal set; }
             public Activity Activity { get; internal set; }
             public float ActivityAge => Age;
+            public Vector2 WalkVelocity { get; private set; }
+            public float WalkAge { get; private set; }
+            public bool FacesLeft { get; private set; }
+            internal Vector2 PreviousStep;
+
+            internal void UpdateWalk(float step)
+            {
+                Vector2 movement = Position - PreviousStep;
+                // Snap-to-target movement may be tiny on arrival; don't flick to a walk
+                // frame below the visual threshold, or reset facing at vertical turns.
+                if (movement.sqrMagnitude < .0001f)
+                {
+                    WalkVelocity = Vector2.zero;
+                    WalkAge = 0f;
+                    return;
+                }
+
+                WalkVelocity = movement / step;
+                WalkAge = (WalkAge + step) % 1f;
+                if (Mathf.Abs(movement.x) > Mathf.Abs(movement.y) * .35f)
+                    FacesLeft = movement.x < 0;
+            }
             public bool HasCookie => Activity == Activity.PickUpCookie ||
                 Activity == Activity.CarryCookie || Activity == Activity.EatCookie;
             internal float Age;
@@ -262,7 +295,7 @@ namespace DumpsterDynasty
         }
 
         public static Vector2 SortApproach(int plot) =>
-            PlotCenter(plot, CourtyardGrid.Building.Sort) + new Vector2(0, 53);
+            PlotCenter(plot, CourtyardGrid.Building.Sort) + new Vector2(37, 40);
 
         public bool BeginPlacement()
         {
@@ -356,10 +389,12 @@ namespace DumpsterDynasty
             if (delta <= 0f || float.IsNaN(delta) || float.IsInfinity(delta)) return;
             // Keep movement stable in the editor after pauses.
             float step = Mathf.Min(delta, 0.1f);
+            for (int i = 0; i < CrewCount; i++) crew[i].PreviousStep = crew[i].Position;
             // The resident at home always continues their routine.
             for (int i = 0; i < CrewCount; i++)
                 if (i != travelSlot) TickCrew(i, step);
             if (travelSlot >= 0) TickTrip(step);
+            for (int i = 0; i < CrewCount; i++) crew[i].UpdateWalk(step);
         }
 
         private void TickTrip(float step)
@@ -406,7 +441,11 @@ namespace DumpsterDynasty
             pendingScrap = 0;
             ScavengeRemaining = 0;
             LastTripFoundBottleCap = !HasBottleCap;
-            if (LastTripFoundBottleCap) Food++;
+            if (LastTripFoundBottleCap)
+            {
+                Food++;
+                IsBottleCapUnread = true;
+            }
             HasBottleCap = true;
             if (CompletedTrips < int.MaxValue) CompletedTrips++;
             SetActivity(Traveler, Activity.Roam);
@@ -472,7 +511,7 @@ namespace DumpsterDynasty
                         SetActivity(raccoon, Activity.Sort);
                     break;
                 case Activity.Sort:
-                    if (raccoon.Age >= 1.8f)
+                    if (raccoon.Age >= SortSeconds)
                     {
                         ItemsSorted++;
                         raccoon.PreferSort = false;

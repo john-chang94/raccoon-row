@@ -32,12 +32,19 @@ namespace DumpsterDynasty.Editor
                         var furnishings = Resources.Load<Texture2D>("RaccoonRowFurnishings");
                         Require(furnishings != null && furnishings.width == 1024 && furnishings.height == 512,
                             "Courtyard furnishings atlas is missing or invalid.");
+                        var poses = Resources.Load<Texture2D>("RaccoonRowResidentPoses");
+                        Require(poses != null && poses.width == 1024 && poses.height == 2048,
+                            "Resident pose atlas is missing or invalid.");
                         VerifyPresetTable();
+                        VerifyCollectionBadge();
                         VerifyGateChoreography();
+                        VerifyWalkPresentation();
+                        VerifyResidentConstruction();
                         VerifySharedResidentActions();
                         VerifyNestAndSnackSpots();
                         VerifyGrowthWithCommonLoot();
                         VerifyMovingStashAndSorting();
+                        VerifySortingReach();
                         VerifyGridAndLegacyMigration();
                         VerifySavesAndAwayReturn();
                     }
@@ -150,7 +157,7 @@ namespace DumpsterDynasty.Editor
                         if (EditorApplication.timeSinceStartup - started > 10) throw new Exception("Recruit did not reach the new nest spot.");
                         if (model.Recruit.Activity != CourtyardModel.Activity.Rest) break;
                         Require(model.Recruit.Position == CourtyardModel.NestSpot(2), "Recruit rested at the wrong nest spot.");
-                        Debug.Log("DD_SMOKE_PASS Furnishing atlas, courtyard grid and legacy migration, snack/relocation, gate and find, Nest/recruit, Sort Station, save recovery and offline settlement");
+                        Debug.Log("DD_SMOKE_PASS Furnishing and resident pose atlases, first find badge, four-pose gait, courtyard grid and legacy migration, snack/relocation, gate and find, Nest/recruit, Sort Station reach and handoff, save recovery and offline settlement");
                         Finish(0);
                         break;
                 }
@@ -180,6 +187,46 @@ namespace DumpsterDynasty.Editor
                     model.Scrap == CourtyardModel.SnackCost + 2 * pair.Item2 &&
                     model.HasBottleCap && !model.LastTripFoundBottleCap && model.Food == 1, "Repeat trip awarded the wrong loot or rediscovered the first find.");
             }
+        }
+
+        private static void VerifyCollectionBadge()
+        {
+            long now = DateTime.UtcNow.Ticks;
+            var model = new CourtyardModel(() => 0f);
+            int revision = model.ProgressRevision;
+            model.MarkBottleCapSeen();
+            Require(!model.IsBottleCapUnread && model.ProgressRevision == revision,
+                "A fresh yard changed when marking an absent collectible seen.");
+            Require(model.TryStartScavenge(), "The first collection trip could not start.");
+            model.ApplyAwayProgress(CourtyardModel.ScavengeSeconds + 10);
+            int reward = model.Scrap;
+            Require(model.HasBottleCap && model.IsBottleCapUnread && model.Food == 1,
+                "An offline first find did not mark Collection new.");
+
+            // Round-trip the JSON, not just the live snapshot object.
+            var saved = JsonUtility.FromJson<CourtyardSnapshot>(JsonUtility.ToJson(model.Capture(now)));
+            var reopened = CourtyardModel.Restore(saved, now);
+            Require(reopened.IsBottleCapUnread && reopened.HasBottleCap && reopened.Scrap == reward,
+                "Reload changed the first reward or lost its unread flag.");
+
+            revision = reopened.ProgressRevision;
+            reopened.MarkBottleCapSeen();
+            reopened.MarkBottleCapSeen();
+            Require(!reopened.IsBottleCapUnread && reopened.ProgressRevision == revision + 1,
+                "Opening Collection did not clear the badge exactly once.");
+            var seen = CourtyardModel.Restore(reopened.Capture(now), now);
+            Require(seen.HasBottleCap && !seen.IsBottleCapUnread && seen.Scrap == reward,
+                "Reopening the yard re-flagged a seen first find.");
+            Require(seen.TryStartScavenge(), "The next collection trip could not start.");
+            seen.ApplyAwayProgress(CourtyardModel.ScavengeSeconds + 10);
+            Require(!seen.IsBottleCapUnread && seen.HasBottleCap && seen.CompletedTrips == 2,
+                "A repeat scavenge re-flagged the first find.");
+
+            var legacy = JsonUtility.FromJson<CourtyardSnapshot>(
+                "{\"version\":2,\"savedUtcTicks\":" + now + ",\"stashPlot\":-1,\"sortPlot\":-1,\"trips\":1}");
+            var migrated = CourtyardModel.Restore(legacy, now);
+            Require(migrated.HasBottleCap && !migrated.IsBottleCapUnread,
+                "An old save without the optional field should keep its find without showing a new badge.");
         }
 
         private static void VerifyNestAndSnackSpots()
@@ -236,6 +283,47 @@ namespace DumpsterDynasty.Editor
                 if (!buildFirst) Require(model.BeginPlacement() && model.TryPlaceStash(Left), "Growth prevented the first stash.");
                 Require(model.CrewCount == 3 && model.Scrap == 0 && model.Food == 0 &&
                     !model.TryUpgradeNest() && !model.TryRecruit(), "Growth balances or capacity are inconsistent.");
+            }
+        }
+
+        private static void VerifySortingReach()
+        {
+            for (int plot = 0; plot < CourtyardGrid.AnchorCount; plot++)
+            {
+                if (!CourtyardGrid.Fits(plot, CourtyardGrid.Building.Sort)) continue;
+                Vector2 center = CourtyardModel.PlotCenter(plot, CourtyardGrid.Building.Sort);
+                Vector2 stance = CourtyardModel.SortApproach(plot);
+                Require(stance.x > center.x && stance.x < 330f && stance.y > center.y,
+                    "The side-on sorting stance blocks the approach lane.");
+                for (int sorted = 0; sorted < 2; sorted++)
+                {
+                    CourtyardView.EvaluateSortingPose(center, sorted, 0, out Vector2 start, out bool resting);
+                    CourtyardView.EvaluateSortingPose(center, sorted, .38f, out Vector2 pickup, out bool pickedUp);
+                    CourtyardView.EvaluateSortingPose(center, sorted, .83f, out Vector2 mid, out bool held);
+                    CourtyardView.EvaluateSortingPose(center, sorted, 1.28f, out Vector2 end, out bool released);
+                    CourtyardView.EvaluateSortingPose(center, sorted + 1, 0, out Vector2 next, out _);
+                    Require(!resting && pickedUp && start == pickup && held && mid.y < start.y - 6.9f &&
+                        Mathf.Abs(mid.x - center.x) < .01f && !released && end == next &&
+                        Mathf.Approximately(Mathf.Abs(start.x - end.x), 26),
+                        "A washer duplicated, jumped at pickup/set-down, or reset after a completed sort.");
+                    var initialPaw = CourtyardView.EvaluateSortingArm(stance, start, 0, false, out _, out Vector2 initialLean);
+                    var returnedPaw = CourtyardView.EvaluateSortingArm(stance, end, CourtyardModel.SortSeconds, false,
+                        out _, out Vector2 returnedLean);
+                    Require(initialPaw == returnedPaw && initialLean == Vector2.zero && returnedLean == Vector2.zero,
+                        "The sort pose did not recover to the standing baseline.");
+                    Vector2 priorPaw = initialPaw;
+                    for (int step = 1; step <= 180; step++)
+                    {
+                        float age = step / 180f * CourtyardModel.SortSeconds;
+                        CourtyardView.EvaluateSortingPose(center, sorted, age, out Vector2 washer, out bool carrying);
+                        Vector2 paw = CourtyardView.EvaluateSortingArm(stance, washer, age, carrying,
+                            out Vector2 shoulder, out Vector2 lean);
+                        Require((!carrying || paw == washer) && Vector2.Distance(paw, priorPaw) < 2f &&
+                            Vector2.Distance(shoulder, paw) <= 38f && lean.x >= -9f,
+                            "Sorting paw lost contact, jumped, or stretched beyond its working reach.");
+                        priorPaw = paw;
+                    }
+                }
             }
         }
 
@@ -333,6 +421,99 @@ namespace DumpsterDynasty.Editor
                 !migrated.TryTargetPlot(Left + 2) && migrated.Scrap == 12 &&
                 migrated.TryTargetPlot(Middle) && migrated.Scrap == 12,
                 "Blocked relocation changed state, or a valid free relocation failed.");
+        }
+
+        private static void VerifyResidentConstruction()
+        {
+            // Decode a private texture: never change the asset's readability/import policy.
+            var atlas = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            try
+            {
+                Require(ImageConversion.LoadImage(atlas, File.ReadAllBytes(
+                    "Assets/DumpsterDynasty/Resources/RaccoonRowResidentPoses.png")), "Cannot decode resident art.");
+                var pixels = atlas.GetPixels32();
+                Func<int, int, Color32> pixel = (x, y) => pixels[(atlas.height - 1 - y) * atlas.width + x];
+                for (int slot = 0; slot < 3; slot++)
+                {
+                    for (int frame = -1; frame < 4; frame++)
+                    {
+                        Rect cell = CourtyardView.ResidentFigureCell(slot, frame);
+                        Require(cell.xMin >= 0 && cell.xMax <= 256 && cell.yMin >= 128 && cell.yMax <= 512,
+                            "Full-body cell escaped the atlas.");
+                        int x0 = (int)cell.x * 4, y0 = (int)cell.y * 4;
+                        var seen = new bool[256 * 256];
+                        int majorComponents = 0;
+                        for (int seed = 0; seed < seen.Length; seed++)
+                        {
+                            if (seen[seed] || pixel(x0 + seed % 256, y0 + seed / 256).a < 64) continue;
+                            var queue = new System.Collections.Generic.Queue<int>();
+                            queue.Enqueue(seed); seen[seed] = true; int size = 0;
+                            while (queue.Count > 0)
+                            {
+                                int at = queue.Dequeue(); size++;
+                                int x = at % 256, y = at / 256;
+                                foreach (int next in new[] { x > 0 ? at - 1 : -1, x < 255 ? at + 1 : -1,
+                                    y > 0 ? at - 256 : -1, y < 255 ? at + 256 : -1 })
+                                {
+                                    if (next < 0 || seen[next] || pixel(x0 + next % 256, y0 + next / 256).a < 64) continue;
+                                    seen[next] = true; queue.Enqueue(next);
+                                }
+                            }
+                            if (size > 32) majorComponents++;
+                        }
+                        Require(majorComponents == 1, "Resident pose has a detached limb or tail silhouette.");
+                    }
+                    Rect rest = CourtyardView.ResidentFigureCell(slot, 0, true);
+                    for (int bend = 1; bend < 3; bend++)
+                    {
+                        Rect pose = CourtyardView.ResidentFigureCell(slot, bend, true);
+                        for (int y = 225; y < 256; y++)
+                            for (int x = 0; x < 256; x++)
+                                Require(pixel((int)rest.x * 4 + x, (int)rest.y * 4 + y).Equals(
+                                    pixel((int)pose.x * 4 + x, (int)pose.y * 4 + y)),
+                                    "Sorting bend moved the planted lower legs or paws.");
+                    }
+                }
+            }
+            finally { UnityEngine.Object.DestroyImmediate(atlas); }
+        }
+
+        private static void VerifyWalkPresentation()
+        {
+            for (int frame = 0; frame < 4; frame++)
+            {
+                float start = frame * .25f;
+                Require(CourtyardView.WalkFrame(start) == frame &&
+                    CourtyardView.WalkFrame(start + .249f) == frame, "Walk poses need four equal holds.");
+            }
+            Require(CourtyardView.WalkFrame(1f) == 0, "Walk cycle dropped or repeated a frame at its seam.");
+
+            var yard = new CourtyardModel(() => 0f);
+            yard.Tick(.02f);
+            var resident = yard.ResidentAt(0);
+            Require(resident.WalkVelocity.magnitude > 25 && resident.WalkVelocity.magnitude < 33 &&
+                yard.ResidentAt(1).WalkAge == 0 && yard.ResidentAt(1).WalkVelocity == Vector2.zero,
+                "Roaming or stillness gave the wrong presentation state.");
+            Require(yard.TryStartScavenge(), "Unable to dispatch walker from the courtyard.");
+            var traveler = yard.Traveler;
+            bool outward = false, inward = false, west = false, east = false, waited = false;
+            for (int i = 0; i < 1200 && yard.ScavengeStage != CourtyardModel.TripStage.None; i++)
+            {
+                yard.Tick(.02f);
+                float speed = traveler.WalkVelocity.magnitude;
+                if (speed > 85)
+                {
+                    Require(speed < 91, "Walk presentation changed the gate speed.");
+                    outward |= yard.ScavengeStage == CourtyardModel.TripStage.Departing;
+                    inward |= yard.ScavengeStage == CourtyardModel.TripStage.Returning;
+                    west |= traveler.FacesLeft && traveler.WalkVelocity.x < -80;
+                    east |= !traveler.FacesLeft && traveler.WalkVelocity.x > 80;
+                }
+                waited |= yard.ScavengeStage == CourtyardModel.TripStage.Returning &&
+                    !yard.ShowTraveler && speed == 0 && traveler.WalkAge == 0;
+            }
+            Require(outward && inward && west && east && waited && yard.CompletedTrips == 1,
+                "Gate presentation missed a crossing, turn, or stationary hold.");
         }
 
         private static void VerifyGateChoreography()
