@@ -46,7 +46,10 @@ namespace DumpsterDynasty.Editor
                         VerifyMovingStashAndSorting();
                         VerifySortingReach();
                         VerifyGridAndLegacyMigration();
+                        VerifyProjectedCourtyard();
+                        VerifyFullBleedViewport();
                         VerifySavesAndAwayReturn();
+                        VerifyReturnReceipts();
                     }
                     catch (Exception error)
                     {
@@ -59,6 +62,83 @@ namespace DumpsterDynasty.Editor
                     EditorApplication.isPlaying = true;
                 };
             };
+        }
+
+        private static void VerifyProjectedCourtyard()
+        {
+            var atlas = Resources.Load<Texture2D>("RaccoonRowProjectedFurnishings");
+            var scenery = Resources.Load<Texture2D>("RaccoonRowProjectedScenery");
+            Require(atlas != null && atlas.width == 2048 && atlas.height == 1536 &&
+                scenery != null && scenery.width == 1280 && scenery.height == 2048,
+                "Projected art resources are missing or resized; authored anchor registration is required.");
+            int count = 0;
+            for (int anchor = 0; anchor < CourtyardGrid.AnchorCount; anchor++)
+            {
+                if (!CourtyardGrid.Fits(anchor, CourtyardGrid.Building.Stash)) continue;
+                Rect footprint = CourtyardGrid.WorldFootprint(anchor, CourtyardGrid.Building.Stash);
+                Vector2 screen = CourtyardProjection.ToScreen(footprint.center);
+                Require(Vector2.Distance(CourtyardProjection.ToWorld(screen), footprint.center) < .001f,
+                    "Projected footprint did not round-trip to its saved grid location.");
+                Require(CourtyardProjection.TryPickAnchor(screen, CourtyardGrid.Building.Stash, out int picked) && picked == anchor,
+                    "Projected center selected a different logical anchor.");
+                foreach (Vector2 corner in new[] { footprint.min, footprint.max,
+                    new Vector2(footprint.xMin, footprint.yMax), new Vector2(footprint.xMax, footprint.yMin) })
+                {
+                    Vector2 matrix = CourtyardProjection.GroundMatrix.MultiplyPoint3x4(corner);
+                    Require(Vector2.Distance(matrix, CourtyardProjection.ToScreen(corner)) < .001f,
+                        "Grid rendering and hit-test projection disagree.");
+                }
+                count++;
+            }
+            Require(count == 21, "Projection changed the established placement capacity.");
+            Require(!CourtyardProjection.TryPickAnchor(new Vector2(180, 590), CourtyardGrid.Building.Stash, out _),
+                "HUD tap leaked into the placement grid.");
+            Require(!CourtyardProjection.TryPickAnchor(CourtyardProjection.TileToScreen(new Vector2(8, 4)),
+                CourtyardGrid.Building.Stash, out _), "Off-grid footprint was accepted.");
+            var model = new CourtyardModel(() => 0f);
+            model.BeginPlacement(); model.TryTargetPlot(Left);
+            var state = model.Capture(DateTime.UtcNow.Ticks);
+            var restored = CourtyardModel.Restore(state, state.savedUtcTicks);
+            Require(restored.StashPlot == Left && restored.Scrap == model.Scrap,
+                "Existing coordinates or progress changed on projected restore.");
+            Vector2 center = CourtyardModel.PlotCenter(Middle);
+            CourtyardView.EvaluateProjectedSortingPose(center, 0, 0, out Vector2 source, out bool held);
+            Require(!held && Vector2.Distance(source, CourtyardProjection.ToScreen(center + new Vector2(-13, 24)) - new Vector2(0,14)) < .001f,
+                "Washer source is not registered to the projected tabletop.");
+            CourtyardView.EvaluateProjectedSortingPose(center, 0, 1.79f, out Vector2 end, out held);
+            CourtyardView.EvaluateProjectedSortingPose(center, 1, 0, out Vector2 next, out _);
+            Require(!held && Vector2.Distance(end, next) < .001f, "Projected sorting cycle jumps between trays.");
+            Require(CourtyardProjection.Direction(Vector2.right).x > 0 && CourtyardProjection.Direction(Vector2.up).x < 0,
+                "Walking on the second ground axis must face the opposite screen direction.");
+            Debug.Log("RR_PROJECTION_PASS 21 anchors, footprint corners, HUD/outside rejection, unchanged saves, tabletop registration and facing");
+        }
+
+        private static void VerifyFullBleedViewport()
+        {
+            Vector2[] screens = { new Vector2(360,640), new Vector2(360,840),
+                new Vector2(1080,2424), new Vector2(768,1024) };
+            Rect[] safeAreas = { new Rect(0,0,360,640), new Rect(0,24,360,780),
+                new Rect(0,0,1080,2282), new Rect(0,20,768,984) };
+            for(int i=0;i<screens.Length;i++)
+            {
+                Rect viewport = CourtyardView.CanvasViewport(screens[i], safeAreas[i], out float scale, out Vector2 offset);
+                Require(Vector2.Distance(viewport.min * scale + offset, Vector2.zero) < .001f &&
+                    Vector2.Distance(viewport.max * scale + offset, screens[i]) < .001f,
+                    "Full-bleed backdrop leaves a physical display edge uncovered.");
+                Rect art = CourtyardProjection.SceneryBounds;
+                Require(viewport.xMin >= art.xMin && viewport.yMin >= art.yMin &&
+                    viewport.xMax <= art.xMax && viewport.yMax <= art.yMax,
+                    "Portrait display exceeds the authored environment overscan.");
+                for(int anchor=0;anchor<CourtyardGrid.AnchorCount;anchor++)
+                {
+                    if(!CourtyardGrid.Fits(anchor,CourtyardGrid.Building.Stash))continue;
+                    Vector2 canvas = CourtyardProjection.ToScreen(CourtyardModel.PlotCenter(anchor));
+                    Vector2 physical = canvas * scale + offset;
+                    Require(CourtyardProjection.TryPickAnchor((physical-offset)/scale,CourtyardGrid.Building.Stash,out int picked) && picked==anchor,
+                        "Full-bleed view changed a safe-area placement hit target.");
+                }
+            }
+            Debug.Log("RR_FULL_BLEED_PASS four portrait/safe-area layouts cover all edges; 84 physical placement taps preserve anchors");
         }
 
         [InitializeOnLoadMethod]
@@ -88,6 +168,7 @@ namespace DumpsterDynasty.Editor
                             bindings.FindProperty("orangePortrait").objectReferenceValue != null &&
                             bindings.FindProperty("pipPortrait").objectReferenceValue != null,
                             "Approved portraits were not linked.");
+                        VerifyViewLifecycle();
                         started = EditorApplication.timeSinceStartup;
                         initialResident = model.ResidentAt(0).Position;
                         initialTraveler = model.ResidentAt(1).Position;
@@ -157,7 +238,7 @@ namespace DumpsterDynasty.Editor
                         if (EditorApplication.timeSinceStartup - started > 10) throw new Exception("Recruit did not reach the new nest spot.");
                         if (model.Recruit.Activity != CourtyardModel.Activity.Rest) break;
                         Require(model.Recruit.Position == CourtyardModel.NestSpot(2), "Recruit rested at the wrong nest spot.");
-                        Debug.Log("DD_SMOKE_PASS Furnishing and resident pose atlases, first find badge, four-pose gait, courtyard grid and legacy migration, snack/relocation, gate and find, Nest/recruit, Sort Station reach and handoff, save recovery and offline settlement");
+                        Debug.Log("DD_SMOKE_PASS Furnishing and resident pose atlases, first find badge, four-pose gait, courtyard grid and legacy migration, snack/relocation, gate and find, Nest/recruit, Sort Station reach and handoff, save recovery, durable return receipts and pause/resume checkpoints");
                         Finish(0);
                         break;
                 }
@@ -292,8 +373,9 @@ namespace DumpsterDynasty.Editor
             {
                 if (!CourtyardGrid.Fits(plot, CourtyardGrid.Building.Sort)) continue;
                 Vector2 center = CourtyardModel.PlotCenter(plot, CourtyardGrid.Building.Sort);
-                Vector2 stance = CourtyardModel.SortApproach(plot);
-                Require(stance.x > center.x && stance.x < 330f && stance.y > center.y,
+                Vector2 worldStance = CourtyardModel.SortApproach(plot);
+                Vector2 stance = CourtyardProjection.ToScreen(worldStance) / CourtyardProjection.ActorScale;
+                Require(worldStance.x > center.x + 32 && worldStance.x < 330f && worldStance.y > center.y,
                     "The side-on sorting stance blocks the approach lane.");
                 for (int sorted = 0; sorted < 2; sorted++)
                 {
@@ -306,8 +388,10 @@ namespace DumpsterDynasty.Editor
                         Mathf.Abs(mid.x - center.x) < .01f && !released && end == next &&
                         Mathf.Approximately(Mathf.Abs(start.x - end.x), 26),
                         "A washer duplicated, jumped at pickup/set-down, or reset after a completed sort.");
-                    var initialPaw = CourtyardView.EvaluateSortingArm(stance, start, 0, false, out _, out Vector2 initialLean);
-                    var returnedPaw = CourtyardView.EvaluateSortingArm(stance, end, CourtyardModel.SortSeconds, false,
+                    CourtyardView.EvaluateProjectedSortingPose(center, sorted, 0, out Vector2 projectedStart, out _);
+                    CourtyardView.EvaluateProjectedSortingPose(center, sorted, CourtyardModel.SortSeconds, out Vector2 projectedEnd, out _);
+                    var initialPaw = CourtyardView.EvaluateSortingArm(stance, projectedStart / CourtyardProjection.ActorScale, 0, false, out _, out Vector2 initialLean);
+                    var returnedPaw = CourtyardView.EvaluateSortingArm(stance, projectedEnd / CourtyardProjection.ActorScale, CourtyardModel.SortSeconds, false,
                         out _, out Vector2 returnedLean);
                     Require(initialPaw == returnedPaw && initialLean == Vector2.zero && returnedLean == Vector2.zero,
                         "The sort pose did not recover to the standing baseline.");
@@ -315,7 +399,8 @@ namespace DumpsterDynasty.Editor
                     for (int step = 1; step <= 180; step++)
                     {
                         float age = step / 180f * CourtyardModel.SortSeconds;
-                        CourtyardView.EvaluateSortingPose(center, sorted, age, out Vector2 washer, out bool carrying);
+                        CourtyardView.EvaluateProjectedSortingPose(center, sorted, age, out Vector2 washer, out bool carrying);
+                        washer /= CourtyardProjection.ActorScale;
                         Vector2 paw = CourtyardView.EvaluateSortingArm(stance, washer, age, carrying,
                             out Vector2 shoulder, out Vector2 lean);
                         Require((!carrying || paw == washer) && Vector2.Distance(paw, priorPaw) < 2f &&
@@ -684,6 +769,107 @@ namespace DumpsterDynasty.Editor
             }
             finally
             {
+                if (Directory.Exists(directory)) Directory.Delete(directory, true);
+            }
+        }
+
+        private static void VerifyReturnReceipts()
+        {
+            long now = new DateTime(2026, 11, 28, 12, 0, 0, DateTimeKind.Utc).Ticks;
+            var yard = new CourtyardModel(() => 0f);
+            Require(yard.BeginPlacement() && yard.TryTargetPlot(Left) && yard.TryStartScavenge(), "Cannot start return receipt fixture.");
+            yard.ApplyAwayProgress(86400);
+            Require(yard.ReturnAwayScrap == 12 && yard.ReturnTripScrap == 2 && yard.ReturnTrips == 1 &&
+                yard.ReturnScrap == 14 && yard.ReturnFoundBottleCap && yard.Scrap == 14 && yard.Food == 1,
+                "Receipt must describe the already credited, capped away income and locked trip reward.");
+            var copy = JsonUtility.FromJson<CourtyardSnapshot>(JsonUtility.ToJson(yard.Capture(now)));
+            var reopened = CourtyardModel.Restore(copy, now);
+            Require(reopened.HasReturnSummary && reopened.ReturnScrap == 14 && reopened.ReturnFoundBottleCap &&
+                reopened.Scrap == 14 && reopened.Food == 1 && reopened.CompletedTrips == 1 && reopened.AwayIncome == 0,
+                "Reopening lost an unacknowledged receipt or credited it twice.");
+            // More than one absence can occur before the player dismisses the notice.
+            reopened.ApplyAwayProgress(300);
+            Require(reopened.ReturnScrap == 15 && reopened.Scrap == 15 && !reopened.TripCompletedWhileAway,
+                "A later absence repeated the prior trip or replaced its unacknowledged receipt.");
+            reopened.AcknowledgeReturn();
+            int revision = reopened.ProgressRevision;
+            reopened.AcknowledgeReturn();
+            Require(!reopened.HasReturnSummary && reopened.ProgressRevision == revision && reopened.Scrap == 15 &&
+                reopened.Food == 1 && reopened.IsBottleCapUnread, "Dismiss changed rewards or marked Collection read.");
+            reopened = CourtyardModel.Restore(reopened.Capture(now), now);
+            Require(!reopened.HasReturnSummary && reopened.IsBottleCapUnread, "Dismiss did not survive relaunch.");
+            yard.AcknowledgeReturn();
+            yard.ApplyAwayProgress(1);
+            Require(!yard.TripCompletedWhileAway && !yard.HasReturnSummary && yard.Scrap == 14 && yard.LastTripWasAway,
+                "A short pause replayed an acknowledged return.");
+            Require(yard.TryUpgradeNest() && yard.TryRecruit(), "Return gains cannot fund visible growth.");
+            Require(yard.TryStartScavenge(), "Cannot dispatch a repeat trip after return.");
+            yard.ApplyAwayProgress(30);
+            Require(yard.ReturnTripScrap == 2 && yard.ReturnTrips == 1 && !yard.ReturnFoundBottleCap && yard.Food == 0,
+                "A repeat trip advertised the first discovery or food again.");
+            var malformed = yard.Capture(now);
+            malformed.returnTrips = 0;
+            Require(!CourtyardSaveStore.IsValid(malformed), "A receipt without its completed trip was accepted.");
+            malformed = yard.Capture(now);
+            malformed.returnAwayScrap = -1;
+            Require(!CourtyardSaveStore.IsValid(malformed), "A negative receipt was accepted.");
+            // Legacy v2 JSON has no receipt fields and must stay quiet, without inventing history.
+            var legacy = JsonUtility.FromJson<CourtyardSnapshot>(
+                "{\"version\":2,\"savedUtcTicks\":" + now + ",\"scrap\":2,\"food\":1,\"stashPlot\":-1,\"sortPlot\":-1,\"trips\":1}");
+            Require(CourtyardSaveStore.IsValid(legacy) && !CourtyardModel.Restore(legacy, now).HasReturnSummary,
+                "An existing v2 save was rejected or fabricated a return receipt.");
+            Debug.Log("RR_RETURN_RECEIPTS_PASS persisted unseen / dismissed receipts, accumulated absences, single credit, repeat trips and old v2 saves");
+        }
+
+        private static void VerifyViewLifecycle()
+        {
+            const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var type = typeof(CourtyardView);
+            string directory = Path.Combine(Path.GetTempPath(), "rr-lifecycle-" + Guid.NewGuid().ToString("N"));
+            var host = new GameObject("Disposable courtyard lifecycle test");
+            try
+            {
+                // Exercise the same callbacks used by the player, without touching their save folder.
+                var view = host.AddComponent<CourtyardView>();
+                var store = new CourtyardSaveStore(directory);
+                type.GetField("saveStore", flags).SetValue(view, store);
+                var yard = view.Model;
+                Require(yard.BeginPlacement() && yard.TryTargetPlot(Left) && yard.TryStartScavenge(), "Cannot start lifecycle fixture.");
+                int reward = yard.Capture(DateTime.UtcNow.Ticks).tripScrap;
+                host.SendMessage("OnApplicationPause", true);
+                Require(store.Load(out _)?.tripScrap == reward, "Pause failed to checkpoint the locked trip.");
+                type.GetField("pausedUtc", flags).SetValue(view, DateTime.UtcNow.AddDays(-1).Ticks);
+                host.SendMessage("OnApplicationPause", false);
+                Require(yard.Scrap == 12 + reward && yard.Food == 1 && yard.HasReturnSummary &&
+                    store.Load(out _)?.returnTripScrap == reward, "Resume did not checkpoint its reward and receipt together.");
+                host.SendMessage("OnApplicationPause", false);
+                Require(yard.Scrap == 12 + reward && yard.CompletedTrips == 1, "Duplicate resume callback credited twice.");
+                yard.AcknowledgeReturn();
+                type.GetMethod("SaveIfChanged", flags).Invoke(view, null);
+                Require(store.Load(out _)?.returnTrips == 0, "Receipt dismissal did not checkpoint immediately.");
+                host.SendMessage("OnApplicationPause", true);
+                host.SendMessage("OnApplicationPause", false);
+                Require(!yard.HasReturnSummary && !yard.TripCompletedWhileAway && yard.Scrap == 12 + reward,
+                    "A later short pause resurrected the completed trip notice.");
+                string blocked = Path.Combine(directory, "blocked");
+                File.WriteAllText(blocked, "deliberately occupies a test directory");
+                var retryStore = new CourtyardSaveStore(blocked);
+                type.GetField("saveStore", flags).SetValue(view, retryStore);
+                Require(yard.TryUpgradeNest(), "Cannot spend return scrap in lifecycle fixture.");
+                host.SendMessage("OnApplicationPause", true);
+                Require((bool)type.GetField("saveIssue", flags).GetValue(view), "A failed write was not surfaced.");
+                File.Delete(blocked);
+                host.SendMessage("OnApplicationPause", false);
+                Require(!(bool)type.GetField("saveIssue", flags).GetValue(view) &&
+                    retryStore.Load(out _)?.nestUpgraded == true && yard.Scrap == 10 + reward,
+                    "A recovered write failed to save current progress or repeated away rewards.");
+                host.SendMessage("OnApplicationQuit");
+                Require(retryStore.Load(out _)?.scrap == 10 + reward, "Quit checkpoint changed the balance.");
+                Debug.Log("RR_VIEW_LIFECYCLE_PASS real pause/resume/quit callbacks, immediate acknowledgment, duplicate callback and write-failure recovery");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(host);
                 if (Directory.Exists(directory)) Directory.Delete(directory, true);
             }
         }

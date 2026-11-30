@@ -4,6 +4,6 @@ A portrait cozy idle game about building a personal raccoon settlement and watch
 
 Clean work should preserve the canonical raccoon appearance and the approved flat cozy direction, not the legacy project structure. The courtyard stays trail-free and uncluttered. Progress should feel good on a visit without demanding constant attention.
 
-The source of truth is the [finalized November 18 design brief](References/Dumpster%20Dynasty%20Game%20Vision%20and%20Vertical%20Slice.docx), originally titled **Dumpster Dynasty Game Vision and Vertical Slice.docx**. Use **Raccoon Row** in new project work. Read the brief together with the later corner scavenging HUD and preset zone loot decisions. Prototype tuning and open choices are not permanent design commitments.
+The design source of truth is the finalized November 18 brief, [Raccoon Row Game Vision and Vertical Slice](References/Raccoon%20Row%20Game%20Vision%20and%20Vertical%20Slice.docx). Read it with the [Decision Record](DecisionRecord.md) for later approved decisions, including the corner scavenging HUD and preset zone loot. See [Current Scope](CurrentScope.md) for implementation status and remaining validation. Prototype tuning and open choices are not permanent design commitments.
 
 [Generated mockups and asset sheets](References/README.md) are stored alongside the brief.

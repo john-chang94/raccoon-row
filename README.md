@@ -9,9 +9,9 @@ A separate, clean Unity 6000.3.15f1 project. The previous Dumpster Dynasty proje
 5. Choose **Scavenge** to send an available resident to Back Alley. The yard remains usable during the trip. When the traveler returns, open **Collection** to see the first Blue Bottle Cap. Spend the first haul to **Upgrade Nest Pile**, then **Welcome Pip**.
 6. Open **Build** again to move the Snack Stash for free or, after recruitment and another ordinary haul, place the optional Sort Station. Stop and restart normal Play Mode to reset.
 
-This is a **layout and behavior blockout**, not production visuals. The green-, orange- and purple-scarf markers are exact copies of approved portrait thumbnails. The little bob, roam, rest tags and prop cues are placeholders for full-body movement and object interactions. The yard uses simple blockout shapes, with authored flat gate artwork for the moving leaves, fixed posts and lanterns. No art from the legacy sprite/animation systems was imported.
+This first-playable prototype uses the approved full-body raccoon poses and a full-bleed three-quarter courtyard with a wooded buffer between the hideout and the city.
 
-See [Game Vision](Docs/GameVision.md), [Current Scope](Docs/CurrentScope.md), and [Decision Record](Docs/DecisionRecord.md).
+Start with [Current Scope](Docs/CurrentScope.md) for the current milestone, roadmap and remaining validation. The finalized [Raccoon Row Game Vision and Vertical Slice](Docs/References/Raccoon%20Row%20Game%20Vision%20and%20Vertical%20Slice.docx) is the design baseline; the [Decision Record](Docs/DecisionRecord.md) records later approvals. See the [vision overview](Docs/GameVision.md) and [first-playable acceptance checklist](Docs/FirstPlayableAcceptance.md) for quick reference.
 
 ## Verification
 

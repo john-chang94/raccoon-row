@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace DumpsterDynasty
 {
-    /// <summary>The intentionally small, session-only loop. No reference to scene objects or input.</summary>
+    /// <summary>The small courtyard loop and durable progression. No reference to scene objects or input.</summary>
     public sealed class CourtyardModel
     {
         public const int SnackCost = 2;
@@ -33,6 +33,25 @@ namespace DumpsterDynasty
         public int ProgressRevision { get; private set; }
         public int AwayIncome { get; private set; }
         public bool TripCompletedWhileAway { get; private set; }
+        public bool LastTripWasAway { get; private set; }
+        // A receipt of gains already credited, retained until the player dismisses it.
+        public int ReturnAwayScrap { get; private set; }
+        public int ReturnTripScrap { get; private set; }
+        public int ReturnTrips { get; private set; }
+        public bool ReturnFoundBottleCap { get; private set; }
+        public bool HasReturnSummary => ReturnAwayScrap > 0 || ReturnTrips > 0;
+        public long ReturnScrap => (long)ReturnAwayScrap + ReturnTripScrap;
+
+        public void AcknowledgeReturn()
+        {
+            if (!HasReturnSummary) return;
+            ReturnAwayScrap = ReturnTripScrap = ReturnTrips = 0;
+            ReturnFoundBottleCap = false;
+            ProgressRevision++;
+        }
+
+        private static int AddCapped(int value, int amount) =>
+            (int)System.Math.Min(int.MaxValue, (long)value + amount);
         public bool HasBottleCap { get; private set; }
         public bool IsBottleCapUnread { get; private set; }
 
@@ -119,6 +138,7 @@ namespace DumpsterDynasty
             ScavengeStage = TripStage.Departing;
             ScavengeRemaining = ScavengeSeconds;
             LastTripScrap = 0;
+            LastTripWasAway = false;
             LastTripFoundBottleCap = false;
             TripCompletedWhileAway = false;
             // Lock the zone roll at departure so closing the game cannot reroll this trip.
@@ -163,7 +183,9 @@ namespace DumpsterDynasty
             version = CourtyardSaveStore.CurrentVersion, savedUtcTicks = utcTicks, scrap = Scrap, food = Food, stashPlot = StashPlot,
             sortPlot = SortPlot, nestUpgraded = IsNestUpgraded, recruited = Recruit != null,
             trips = CompletedTrips, tripScrap = pendingScrap, tripSeconds = ScavengeRemaining, tripResident = travelSlot + 1,
-            bottleCapUnread = IsBottleCapUnread
+            bottleCapUnread = IsBottleCapUnread,
+            returnAwayScrap = ReturnAwayScrap, returnTripScrap = ReturnTripScrap,
+            returnTrips = ReturnTrips, returnFoundBottleCap = ReturnFoundBottleCap
         };
 
         public static CourtyardModel Restore(CourtyardSnapshot state, long utcTicks, System.Func<float> roll = null)
@@ -179,6 +201,10 @@ namespace DumpsterDynasty
             yard.HasBottleCap = state.trips > 0;
             yard.IsBottleCapUnread = yard.HasBottleCap && state.bottleCapUnread;
             if (state.recruited) yard.SpawnRecruit();
+            yard.ReturnAwayScrap = state.returnAwayScrap;
+            yard.ReturnTripScrap = state.returnTripScrap;
+            yard.ReturnTrips = state.returnTrips;
+            yard.ReturnFoundBottleCap = state.returnFoundBottleCap;
             yard.pendingScrap = state.tripScrap;
             yard.ScavengeRemaining = state.tripSeconds;
             yard.nextTravelSlot = (state.trips % yard.CrewCount + 1) % yard.CrewCount;
@@ -195,15 +221,22 @@ namespace DumpsterDynasty
         public void ApplyAwayProgress(double seconds)
         {
             seconds = System.Math.Max(0, seconds);
+            // This flag describes this absence, not an earlier trip in the same session.
+            TripCompletedWhileAway = false;
             // Deliberately do not replay animation, bites, or sorted props while away.
             AwayIncome = (int)System.Math.Min(12, System.Math.Floor(seconds / 300));
-            Scrap = (int)System.Math.Min(int.MaxValue, (long)Scrap + AwayIncome);
+            Scrap = AddCapped(Scrap, AwayIncome);
+            ReturnAwayScrap = AddCapped(ReturnAwayScrap, AwayIncome);
             if (pendingScrap <= 0) return;
             if (seconds >= ScavengeRemaining)
             {
                 TripCompletedWhileAway = true;
                 Traveler.Position = GateRoute[0];
                 SettleTrip();
+                LastTripWasAway = true;
+                ReturnTripScrap = AddCapped(ReturnTripScrap, LastTripScrap);
+                ReturnTrips = AddCapped(ReturnTrips, 1);
+                ReturnFoundBottleCap |= LastTripFoundBottleCap;
             }
             else
             {
@@ -295,7 +328,8 @@ namespace DumpsterDynasty
         }
 
         public static Vector2 SortApproach(int plot) =>
-            PlotCenter(plot, CourtyardGrid.Building.Sort) + new Vector2(37, 40);
+            // Stand beside the projected bench, beyond its right footprint edge.
+            PlotCenter(plot, CourtyardGrid.Building.Sort) + new Vector2(37, 4);
 
         public bool BeginPlacement()
         {

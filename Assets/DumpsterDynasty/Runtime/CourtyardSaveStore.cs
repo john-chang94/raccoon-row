@@ -21,6 +21,11 @@ namespace DumpsterDynasty
         public int tripScrap;
         public int tripResident; // Optional: 0 is legacy; 1–3 encode resident slots.
         public float tripSeconds;
+        // Optional v2 receipt fields. These rewards are already in scrap/food/trips.
+        public int returnAwayScrap;
+        public int returnTripScrap;
+        public int returnTrips;
+        public bool returnFoundBottleCap;
     }
 
     public sealed class CourtyardSaveStore
@@ -79,6 +84,11 @@ namespace DumpsterDynasty
             if (state == null || (state.version != 1 && state.version != CurrentVersion) ||
                 state.savedUtcTicks <= 0 || state.savedUtcTicks > DateTime.MaxValue.Ticks ||
                 state.scrap < 0 || state.food < 0 || state.food > 1 || state.trips < 0 ||
+                state.returnAwayScrap < 0 || state.returnTripScrap < 0 || state.returnTrips < 0 ||
+                state.returnTrips > state.trips ||
+                (state.returnTrips == 0 && (state.returnTripScrap != 0 || state.returnFoundBottleCap)) ||
+                (state.returnTrips > 0 && (state.returnTripScrap < Math.Min(int.MaxValue, 2L * state.returnTrips) ||
+                    state.returnTripScrap > 4L * state.returnTrips)) ||
                 state.stashPlot < -1 || state.sortPlot < -1 || (state.bottleCapUnread && state.trips == 0) ||
                 (state.sortPlot >= 0 && !state.recruited) ||
                 (state.recruited && (!state.nestUpgraded || state.food != 0)) ||
