@@ -1,18 +1,29 @@
-# Raccoon Row design references
+# Art and UI references
 
-- [Raccoon Row Game Vision and Vertical Slice](Raccoon%20Row%20Game%20Vision%20and%20Vertical%20Slice.docx): the finalized November 18 design brief. Later approved decisions are in the [Decision Record](../DecisionRecord.md).
-- [Game States](Mockups/Game%20States): courtyard/building, build placement, collection, crew/daily life, gate/scavenging, return, and active scavenging.
-- [Asset Sheets](Mockups/Asset%20Sheets): UI, icons/items, buildings, courtyard, and Scout poses. Use the revised **Flat Gate** sheet for the gate; the older Courtyard Kit image is independently removed from this checkout; do not restore it as part of camera work.
-- [First Visit Concepts](Mockups/First%20Visit%20Concepts): early and later courtyard progression and the Nest upgrade.
+Match the approved hand-drawn raccoon art across characters, furnishings, scenery, items and UI. Use hard-edged solid colors with discrete shading and organic outlines. Gradients and smooth color transitions are outside this direction. Preserve the accepted full-bleed wooded courtyard and [three-quarter geometry](../Art/ProjectedCourtyard.md). See [editable sources and runtime exports](../Art/README.md).
 
-For active trips, prefer **07 Active Scavenging** for the in-yard timer. **05 Gate and Scavenging** is a departure/return reference, not approval for a separate active-trip screen. Illustrations and placeholder values are references, not production art or locked gameplay. The canonical raccoon art remains the approved CardArt thumbnail PNGs. This directory is outside Unity’s Assets folder.
+## Primary approved character references
 
-## Approved camera geometry
+These hand-drawn designs set the visual baseline for raccoons: rounded proportions, organic outlines, expressive faces and hard-edged solid colors. Filename labels identify historical artwork and cosmetic appearances. Residents share the same gameplay abilities.
 
-John approved an elevated three-quarter top-down, isometric-like view on November 29, 2026. Use the [official Tsuki’s Odyssey publisher listing](https://play.google.com/store/apps/details?id=com.hyperbeard.odyssey) treehouse/deck screenshots only to study consistent diagonal ground axes, vertical posts and visible top/front/side faces. The separately supplied Raccoonmania image (`IMG_2683.PNG`) is a looser three-quarter comparator only. Neither is production art or approval to copy layout/UI/branding; reference images are not redistributed here.
+- [Main raccoon](raccoons/raccoon_main.webp)
+- [Scout design](raccoons/raccoon_scout.webp)
+- [Sneak design](raccoons/raccoon_sneak.webp)
+- [Sniffer design](raccoons/raccoon_sniffer.webp)
 
-The actual Raccoon Row convention, asset ownership, pivots and depth rules are in [Projected courtyard geometry](../Art/ProjectedCourtyard.md). Original [furnishings](../Art/ProjectedFurnishings.svg) and [scenery](../Art/ProjectedScenery.svg) remain editable. Existing Game States 01/02/03/06/07 govern compact flow and readability; 05 is gate staging only. Separate unapproved ChatGPT mockups are not production art. Approved raccoon thumbnails define identity; the approved full-body Scout atlas defines body construction, not this external camera reference.
+## Style and UI mockups
 
-## Full-bleed environment refinement
+These sheets show how to apply the character art direction to the courtyard, furnishings and interface. Pictured controls, quantities and screens are examples.
 
-On November 29, 2026 John approved extending the original environment across the entire display, with sparse trees around the border and between the gate and city. This refines framing/coverage within the accepted camera direction; it does not expand the logical grid or authorize reference-game art/layout copying. The [editable scenery](../Art/ProjectedScenery.svg) includes overscan and new terrain/fence/tree detail. Keep the gate exit and active yard clear, retain sparse patches/weeds, and follow the [registered viewport/anchor convention](../Art/ProjectedCourtyard.md). No third-party reference images are distributed with this work.
+| Sheet | What to carry into design review |
+| --- | --- |
+| [1. Courtyard](Mockups/ChatGPT%20Image%20Dec%202%2C%202026%2C%2006_40_37%20PM-1.png) | Rounded raccoon silhouettes, salvaged materials, foliage framing, cream/sage accents and readable residents beside furniture. The header, Crew dock item and two illustrated timers are examples. |
+| [2. Build and placement](Mockups/ChatGPT%20Image%20Dec%202%2C%202026%2C%2006_40_38%20PM-2.png) | Clear valid and blocked footprints, visible preview and explicit confirmation. Rotation and the catalog treatment are exploratory. |
+| [3. Furnishings and environment](Mockups/ChatGPT%20Image%20Dec%202%2C%202026%2C%2006_40_39%20PM-3.png) | Hand-drawn salvage detail, differentiated needs, gate open/closed silhouettes and purposeful ground accents. Three pictured stages per family are exploratory. |
+| [4. UI and interaction](Mockups/ChatGPT%20Image%20Dec%202%2C%202026%2C%2006_40_40%20PM-4.png) | Solid illustrated controls, compact panels and expressive eyes and paws. Item counts, collect controls, animation panels and timing are examples; use the [blueprint](../Raccoon_Row_Development_Blueprint.md) for the confirmed interaction. |
+
+## Historical reference material
+
+The [November 18 brief](Raccoon%20Row%20Game%20Vision%20and%20Vertical%20Slice.docx), prior [game states](Mockups/Game%20States), [asset sheets](Mockups/Asset%20Sheets) and [first-visit concepts](Mockups/First%20Visit%20Concepts) are retained for provenance and useful earlier studies. The December blueprint governs current design, and the approved character references set the visual baseline. Legacy filenames and example HUDs do not establish scope. The prior Flat Gate and courtyard projection guides document the existing asset baseline. The [app icon preparation note](Branding/README.md) records earlier export work.
+
+Tsuki’s Odyssey was supplied as a reference for camera geometry and calm navigation, and Raccoonmania for gentle audio atmosphere. Draw Raccoon Row’s production assets from its own visual identity.

@@ -1,5 +1,7 @@
 # Decision record
 
+Historical approvals and checkpoints through November 29, 2026. Read the [December blueprint](Raccoon_Row_Development_Blueprint.md) for current design and the [repository audit](RepositoryAudit.md) for checkout evidence. Older authority and status statements below reflect their original dates.
+
 - **Clean project.** Start next to the original, not over it. Preserve the former prototype as reference. No legacy script, scenes or asset trees were carried over.
 - **Selective visual reference.** Reuse exactly the canonical green- and orange-scarf CardArt thumbnail PNGs as temporary markers; characters are a design anchor, not an excuse to import uncertain legacy art.
 - **First proof.** Implement one building the crew visibly uses on its own. This joins settlement placement and daily activity without settling the rest of the economy or locking the production layout.

@@ -11,7 +11,12 @@ A separate, clean Unity 6000.3.15f1 project. The previous Dumpster Dynasty proje
 
 This first-playable prototype uses the approved full-body raccoon poses and a full-bleed three-quarter courtyard with a wooded buffer between the hideout and the city.
 
-Start with [Current Scope](Docs/CurrentScope.md) for the current milestone, roadmap and remaining validation. The finalized [Raccoon Row Game Vision and Vertical Slice](Docs/References/Raccoon%20Row%20Game%20Vision%20and%20Vertical%20Slice.docx) is the design baseline; the [Decision Record](Docs/DecisionRecord.md) records later approvals. See the [vision overview](Docs/GameVision.md) and [first-playable acceptance checklist](Docs/FirstPlayableAcceptance.md) for quick reference.
+## Project documents
+
+- [Development blueprint](Docs/Raccoon_Row_Development_Blueprint.md) has the confirmed direction and the sole production roadmap. Its proposed milestones require scope approval.
+- [Current scope](Docs/CurrentScope.md) defines the approved first playable. The [repository audit and reuse map](Docs/RepositoryAudit.md) records what the two checkouts support and recommends one bounded follow-up.
+- [Art and UI references](Docs/References/README.md) index the approved style and courtyard geometry. [First-playable acceptance](Docs/FirstPlayableAcceptance.md) has the repeatable checks.
+- [Decision record](Docs/DecisionRecord.md) and [November validation history](Docs/Archive/FirstPlayable-November2026.md) preserve earlier approvals and test evidence.
 
 ## Verification
 
@@ -19,7 +24,7 @@ The editor-only `DumpsterDynasty.Editor.CourtyardSmoke.Run` entry point opens th
 
 ## Saves and device verification
 
-Native builds checkpoint local progress, restore a valid backup if the primary is damaged, and settle pending trips on a return without replaying cutscenes or animations. To deliberately preview persistence on the Mac, launch Unity with `-rr-save-preview`; it uses a separate Editor test folder. The default Play Mode and smoke run do not write player saves. The batch test uses temporary fixture files and simulated short and 24-hour absences. The first iOS TestFlight build launched on an iPhone. Build 1 preceded the 60 fps target change. Sustained frame rate and real-device background/relaunch are not yet verified.
+Native builds checkpoint local progress, restore a valid backup if the primary is damaged, and settle pending trips on a return without replaying cutscenes or animations. To deliberately preview persistence on the Mac, launch Unity with `-rr-save-preview`; it uses a separate Editor test folder. The default Play Mode and smoke run do not write player saves. The batch test uses temporary fixture files and simulated short and 24-hour absences. See the [dated device results](Docs/Archive/FirstPlayable-November2026.md) for TestFlight, simulator and emulator evidence. Structured physical-device acceptance is still open.
 
 
 ## Mobile frame rate

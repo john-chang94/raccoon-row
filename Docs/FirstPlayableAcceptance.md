@@ -1,6 +1,6 @@
 # First playable acceptance
 
-The accepted wooded-city environment and character art are frozen. Validate one continuous player loop before adding mechanics: autonomous home life, a player-built Snack Stash, a gate haul and discovery, Nest/Pip growth, optional sorting, then a useful and reliable return. The finalized vision and CurrentScope remain the scope authority.
+The accepted wooded-city environment and character art are frozen. Validate one continuous player loop before adding mechanics: autonomous home life, a player-built Snack Stash, a gate haul and discovery, Nest/Pip growth, optional sorting, then a useful and reliable return. See the [approved first-playable scope](CurrentScope.md) and the [development blueprint](Raccoon_Row_Development_Blueprint.md).
 
 ## Repeatable scene integration
 
@@ -9,7 +9,8 @@ The accepted wooded-city environment and character art are frozen. Validate one 
 Run in an isolated copy of the current Assets, Packages and ProjectSettings, never against the editor's open project. Use a new empty disposable save directory. The runner refuses a nonempty directory and retains its checkpoints for inspection. Do not add `-quit`: the asynchronous runner exits itself with 0 on success or 1 on failure.
 
 ```sh
-UNITY='/Applications/Unity/Hub/Editor/6000.3.15f1/Unity.app/Contents/MacOS/Unity'
+# Set UNITY to the installed Unity 6000.3.15f1 executable.
+: "${UNITY:?Set UNITY to the Unity executable}"
 # Set RR_TEST_PROJECT to an existing isolated copy of this revision first.
 : "${RR_TEST_PROJECT:?Set RR_TEST_PROJECT to the isolated project copy}"
 RR_PROFILE=$(mktemp -d /private/tmp/rr-first-playable-save.XXXXXX)

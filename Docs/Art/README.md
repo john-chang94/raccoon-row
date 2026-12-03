@@ -1,4 +1,6 @@
-# Runtime art sources
+# Courtyard art sources
+
+[Art and UI references](../References/README.md) set the current style direction. Use [Projected courtyard geometry](ProjectedCourtyard.md) for the live furnishing and full-bleed scenery exports. The earlier flat furnishings and scenery registrations below document their retained source variants. The gate and resident pose sources still inform the active scene.
 
 **Flat gate.** `FlatGateAtlas.svg` is the editable vector source, drawn to match the approved Courtyard Kit / Flat Gate reference. Export the whole page as a transparent 512 × 512 sRGB PNG to `Assets/DumpsterDynasty/Resources/RaccoonRowFlatGate.png`.
 
