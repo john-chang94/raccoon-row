@@ -1,0 +1,207 @@
+using UnityEngine;
+
+namespace DumpsterDynasty
+{
+    public sealed partial class CourtyardView
+    {
+        private enum ResidentGesture { None, Pressed, Tap, Held, Drop }
+
+        private const int MousePointer = -1;
+        private const float HoldSeconds = .35f;
+        private const float TapSlop = 8f;
+        private const float TapPoseSeconds = .45f;
+        private const float DropFrameSeconds = .24f;
+        private const float LiftPixels = 12f;
+        private Texture2D interactionPoses;
+        private ResidentGesture residentGesture;
+        private int residentPointer;
+        private int tapFrame = -1;
+        private bool residentFacesLeft, ignoreMouseUntilUp;
+        private float residentGestureStart;
+        private Vector2 residentPress, residentGroundOffset, residentGround;
+
+        private void UpdateResidentPointer()
+        {
+            if (interactionPoses == null) return;
+            float now = Time.unscaledTime;
+            if (residentGesture == ResidentGesture.Tap && now - residentGestureStart >= TapPoseSeconds ||
+                residentGesture == ResidentGesture.Drop && now - residentGestureStart >= 3 * DropFrameSeconds)
+                CancelResidentGesture();
+
+            if (ResidentGestureInterrupted(Input.touchCount))
+            {
+                CancelResidentGesture();
+                ignoreMouseUntilUp |= Input.touchCount > 0;
+                return;
+            }
+
+            if (Input.touchCount == 1)
+            {
+                ignoreMouseUntilUp = true;
+                Touch touch = Input.GetTouch(0);
+                ProcessResidentPointer(touch.fingerId, ScreenToResidentCanvas(touch.position), touch.phase, now);
+                return;
+            }
+
+            if (ignoreMouseUntilUp)
+            {
+                // Touch-to-mouse emulation remains enabled for the existing IMGUI buttons.
+                if (residentPointer != MousePointer &&
+                    (residentGesture == ResidentGesture.Pressed || residentGesture == ResidentGesture.Held))
+                    CancelResidentGesture();
+                if (!Input.GetMouseButton(0)) ignoreMouseUntilUp = false;
+                return;
+            }
+
+            Vector2 mouse = ScreenToResidentCanvas(Input.mousePosition);
+            if (Input.GetMouseButtonDown(0)) ProcessResidentPointer(MousePointer, mouse, TouchPhase.Began, now);
+            else if (Input.GetMouseButtonUp(0)) ProcessResidentPointer(MousePointer, mouse, TouchPhase.Ended, now);
+            else if (Input.GetMouseButton(0)) ProcessResidentPointer(MousePointer, mouse, TouchPhase.Moved, now);
+        }
+
+        private bool ResidentGestureInterrupted(int touchCount) =>
+            buildOpen || collectionOpen || Model.IsPlacing || touchCount > 1;
+
+        private static Vector2 ScreenToResidentCanvas(Vector2 point)
+        {
+            CanvasViewport(new Vector2(Screen.width, Screen.height), Screen.safeArea, out float scale, out Vector2 offset);
+            return (new Vector2(point.x, Screen.height - point.y) - offset) / Mathf.Max(.001f, scale);
+        }
+
+        private bool ResidentInputBlocked(Vector2 point) =>
+            !new Rect(0, 0, 360, 558).Contains(point) ||
+            ((Model.HasReturnSummary || recoveredBackup || saveIssue) && new Rect(14, 131, 332, 33).Contains(point));
+
+        private void ProcessResidentPointer(int id, Vector2 point, TouchPhase phase, float now)
+        {
+            if (phase == TouchPhase.Began)
+            {
+                if (residentGesture != ResidentGesture.None || !Model.CanInteractWithResident(0) ||
+                    ResidentInputBlocked(point)) return;
+                Vector2 foot = CourtyardProjection.ToScreen(Model.ResidentAt(0).Position);
+                if (!new Rect(foot.x - 22, foot.y - 45, 44, 46).Contains(point)) return;
+                // Prefer a nearer visible resident when the two silhouettes overlap.
+                for (int slot = 1; slot < Model.CrewCount; slot++)
+                {
+                    if (slot == Model.TravelSlot && !Model.ShowTraveler) continue;
+                    Vector2 other = CourtyardProjection.ToScreen(Model.ResidentAt(slot).Position);
+                    if (other.y >= foot.y && new Rect(other.x - 22, other.y - 45, 44, 46).Contains(point))
+                        return;
+                }
+
+                residentPointer = id;
+                residentPress = point;
+                residentGestureStart = now;
+                residentGesture = ResidentGesture.Pressed;
+                return;
+            }
+
+            if (id != residentPointer ||
+                (residentGesture != ResidentGesture.Pressed && residentGesture != ResidentGesture.Held)) return;
+            if (phase == TouchPhase.Canceled)
+            {
+                CancelResidentGesture();
+                return;
+            }
+
+            if (residentGesture == ResidentGesture.Pressed)
+            {
+                if ((point - residentPress).sqrMagnitude > TapSlop * TapSlop || ResidentInputBlocked(point) ||
+                    !Model.CanInteractWithResident(0))
+                {
+                    CancelResidentGesture();
+                    return;
+                }
+
+                float elapsed = now - residentGestureStart;
+                if (phase != TouchPhase.Ended && elapsed < HoldSeconds) return;
+                if (phase == TouchPhase.Ended && elapsed >= HoldSeconds)
+                {
+                    CancelResidentGesture();
+                    return;
+                }
+                if (!Model.TryBeginResidentInteraction(0))
+                {
+                    CancelResidentGesture();
+                    return;
+                }
+
+                residentFacesLeft = projectedFacesLeft[0];
+                residentGestureStart = now;
+                if (phase == TouchPhase.Ended)
+                {
+                    // Sample among all three on the first tap, then vary without immediate repeats.
+                    tapFrame = tapFrame < 0 ? Random.Range(0, 3) : (tapFrame + Random.Range(1, 3)) % 3;
+                    residentGesture = ResidentGesture.Tap;
+                    return;
+                }
+
+                residentGround = CourtyardProjection.ToScreen(Model.ResidentAt(0).Position);
+                residentGroundOffset = residentGround - point;
+                residentGesture = ResidentGesture.Held;
+            }
+
+            Vector2 nextGround = point + residentGroundOffset;
+            if (Mathf.Abs(nextGround.x - residentGround.x) > .5f)
+                residentFacesLeft = nextGround.x < residentGround.x;
+            residentGround = nextGround;
+            if (phase != TouchPhase.Ended) return;
+
+            if (ResidentInputBlocked(point) || !Model.TryLandResident(CourtyardProjection.ToWorld(residentGround)))
+            {
+                CancelResidentGesture();
+                return;
+            }
+            residentGesture = ResidentGesture.Drop;
+            residentGestureStart = now;
+        }
+
+        private void OnApplicationFocus(bool focused)
+        {
+            if (!focused) CancelResidentGesture();
+        }
+
+        private void OnDisable() => CancelResidentGesture();
+
+        private void CancelResidentGesture()
+        {
+            Model?.EndResidentInteraction();
+            residentGesture = ResidentGesture.None;
+        }
+
+        private bool DrawResidentInteraction(Vector2 foot)
+        {
+            if (residentGesture != ResidentGesture.Tap && residentGesture != ResidentGesture.Drop) return false;
+            int frame = ResidentFrame(Time.unscaledTime);
+            DrawProjected(7, foot - new Vector2(0, 1));
+            DrawInteractionFrame(foot, frame);
+            return true;
+        }
+
+        private void DrawHeldResident()
+        {
+            DrawProjected(7, residentGround - new Vector2(0, 1));
+            int frame = ResidentFrame(Time.unscaledTime);
+            DrawInteractionFrame(residentGround - new Vector2(0, LiftPixels), frame);
+        }
+
+        private int ResidentFrame(float now)
+        {
+            float elapsed = Mathf.Max(0, now - residentGestureStart);
+            if (residentGesture == ResidentGesture.Tap) return tapFrame;
+            if (residentGesture == ResidentGesture.Held) return 3 + (int)(elapsed * 3f) % 4;
+            return 7 + Mathf.Min(2, (int)(elapsed / DropFrameSeconds));
+        }
+
+        private void DrawInteractionFrame(Vector2 foot, int frame)
+        {
+            float scale = CourtyardProjection.ActorScale;
+            float x = (frame % 4) * .25f;
+            float y = 1f - (frame / 4 + 1) / 3f;
+            var uv = residentFacesLeft ? new Rect(x + .25f, y, -.25f, 1f / 3f) :
+                new Rect(x, y, .25f, 1f / 3f);
+            GUI.DrawTextureWithTexCoords(new Rect(foot.x - 27 * scale, foot.y - 52.38f * scale,
+                54 * scale, 54 * scale), interactionPoses, uv);
+        }
+    }
+}

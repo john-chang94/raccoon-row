@@ -3,7 +3,7 @@ using UnityEngine;
 namespace DumpsterDynasty
 {
     /// <summary>Portrait courtyard. Projected world anchors share one transform; the HUD stays in screen space.</summary>
-    public sealed class CourtyardView : MonoBehaviour
+    public sealed partial class CourtyardView : MonoBehaviour
     {
         [SerializeField] private Texture2D greenPortrait;
         [SerializeField] private Texture2D orangePortrait;
@@ -111,6 +111,7 @@ namespace DumpsterDynasty
             gateAtlas = Resources.Load<Texture2D>(GateAtlasResource);
             furnishings = Resources.Load<Texture2D>("RaccoonRowFurnishings");
             residentPoses = Resources.Load<Texture2D>("RaccoonRowResidentPoses");
+            interactionPoses = Resources.Load<Texture2D>("RaccoonRowResidentInteraction");
             long now = System.DateTime.UtcNow.Ticks;
             var snapshot = saveStore?.Load(out recoveredBackup);
             if (snapshot != null) lastSavedUtc = snapshot.savedUtcTicks;
@@ -124,6 +125,7 @@ namespace DumpsterDynasty
         private void Update()
         {
             if (paused) return;
+            UpdateResidentPointer();
             Model.Tick(Time.deltaTime);
             if (saveStore != null && Time.unscaledTime >= nextHeartbeat)
                 Checkpoint(System.DateTime.UtcNow.Ticks);
@@ -138,6 +140,7 @@ namespace DumpsterDynasty
 
         private void OnApplicationPause(bool isPaused)
         {
+            if (isPaused) CancelResidentGesture();
             if (saveStore == null || Model == null || paused == isPaused) return;
             long now = System.DateTime.UtcNow.Ticks;
             paused = isPaused;
@@ -222,6 +225,7 @@ namespace DumpsterDynasty
                 DrawTop();
                 DrawScavenge();
             }
+            if (repainting && residentGesture == ResidentGesture.Held) DrawHeldResident();
             DrawAwaySummary();
             DrawActions();
             if (repainting && collectionOpen) DrawCollection();
@@ -267,7 +271,7 @@ namespace DumpsterDynasty
                 Vector2 velocity = CourtyardProjection.Direction(resident.WalkVelocity);
                 if (Mathf.Abs(velocity.x) > 0.25f) projectedFacesLeft[slot] = velocity.x < 0;
                 bool traveling = slot == Model.TravelSlot;
-                if (!traveling || Model.ShowTraveler)
+                if ((!traveling || Model.ShowTraveler) && (slot != 0 || residentGesture != ResidentGesture.Held))
                     AddActor(ref count, resident, PortraitFor(slot), slot, traveling);
             }
             for (int i = 0; i < count; i++)
@@ -620,6 +624,7 @@ namespace DumpsterDynasty
         private void DrawRaccoon(CourtyardModel.Raccoon raccoon, Texture2D portrait, int slot, bool traveling)
         {
             Vector2 pos = CourtyardProjection.ToScreen(raccoon.Position);
+            if (slot == 0 && DrawResidentInteraction(pos)) return;
             float actorScale = CourtyardProjection.ActorScale;
             bool sleeping = !traveling && raccoon.Activity == CourtyardModel.Activity.Rest;
             bool seated = !traveling && raccoon.Activity == CourtyardModel.Activity.EatCookie;

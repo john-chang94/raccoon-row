@@ -123,7 +123,8 @@ namespace DumpsterDynasty
             {
                 int slot = (nextTravelSlot + offset) % CrewCount;
                 var activity = crew[slot].Activity;
-                if (activity == Activity.Roam || activity == Activity.Rest || activity == Activity.WalkToNest)
+                if (slot != interactionSlot &&
+                    (activity == Activity.Roam || activity == Activity.Rest || activity == Activity.WalkToNest))
                     return slot;
             }
             return -1;
@@ -418,6 +419,46 @@ namespace DumpsterDynasty
             return true;
         }
 
+        private int interactionSlot = -1;
+
+        internal bool CanInteractWithResident(int slot) =>
+            interactionSlot < 0 && slot >= 0 && slot < CrewCount && slot != travelSlot &&
+            !IsPlacing && crew[slot].Activity == Activity.Roam;
+
+        internal bool TryBeginResidentInteraction(int slot)
+        {
+            if (!CanInteractWithResident(slot)) return false;
+            interactionSlot = slot;
+            return true;
+        }
+
+        internal bool TryLandResident(Vector2 ground)
+        {
+            if (interactionSlot < 0) return false;
+
+            // Keep manual landings in the open approach strip, outside the nest, gate
+            // and building interiors. Autonomous routing can resume from this lane.
+            // A stationary release may also return to the free ground just vacated.
+            bool originalFooting = (ground - crew[interactionSlot].Position).sqrMagnitude < 1f;
+            if (!originalFooting && !new Rect(58, CourtyardGrid.ApproachLaneY + 8, 244, 30).Contains(ground))
+                return false;
+            if (StashPlot >= 0 && CourtyardGrid.WorldFootprint(StashPlot, CourtyardGrid.Building.Stash).Contains(ground) ||
+                SortPlot >= 0 && CourtyardGrid.WorldFootprint(SortPlot, CourtyardGrid.Building.Sort).Contains(ground))
+                return false;
+            for (int slot = 0; slot < CrewCount; slot++)
+            {
+                if (slot != interactionSlot && (ground - crew[slot].Position).sqrMagnitude < 24 * 24)
+                    return false;
+            }
+
+            Raccoon resident = crew[interactionSlot];
+            resident.Position = resident.PreviousStep = ground;
+            SetActivity(resident, Activity.Roam);
+            return true;
+        }
+
+        internal void EndResidentInteraction() => interactionSlot = -1;
+
         public void Tick(float delta)
         {
             if (delta <= 0f || float.IsNaN(delta) || float.IsInfinity(delta)) return;
@@ -426,7 +467,7 @@ namespace DumpsterDynasty
             for (int i = 0; i < CrewCount; i++) crew[i].PreviousStep = crew[i].Position;
             // The resident at home always continues their routine.
             for (int i = 0; i < CrewCount; i++)
-                if (i != travelSlot) TickCrew(i, step);
+                if (i != travelSlot && i != interactionSlot) TickCrew(i, step);
             if (travelSlot >= 0) TickTrip(step);
             for (int i = 0; i < CrewCount; i++) crew[i].UpdateWalk(step);
         }

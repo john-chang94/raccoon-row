@@ -59,3 +59,11 @@ Reuse the existing Pixel 9 and iPhone 18 Pro only, with local development builds
 Check actual touch and safe areas, placement, gate/growth, OS Home/background, cold relaunch and one reward. On iOS, inspect the actual `Resources.Load<Texture2D>("RaccoonRowProjectedScenery")` result (dimensions, format, `isReadable`) when the toolchain is healthy. A successful export/native compile does not count as an installed runtime test. Stop repeated simulator stalls and report the unverified behaviors.
 
 Physical-device first impression, sustained frame time, power/thermal behavior and OS memory-pressure eviction remain separate acceptance. Retain the 60 fps request, but never infer phone performance from Editor or simulator speed.
+
+## Resident interaction checkpoint
+
+In the ordinary courtyard, tap the roaming green resident for one held expression. Hold for 0.35 seconds to lift it, then drag to the open approach strip or release on its original free footing. A valid release plays three reaction frames before roaming resumes. A blocked release, lost focus or second touch clears the gesture. Working and traveling residents are ineligible.
+
+Run `ResidentGestureSmoke.Run` using the same isolated batch Play Mode convention as the courtyard smoke tests. It checks frame selection, pointer ownership, placement and trip arbitration, and a primary save written during a hold. Run `DumpsterDynasty.Editor.CourtyardLoopSmoke.Run` separately for the complete progression and away-return loop.
+
+On December 3, 2026 the Pixel 9 emulator verified tap variation, Build interception, blocked and valid drag releases, and OS Home during a hold. The iPhone 18 Pro simulator verified a native tap, Build interception, stationary release with recovery, and a blocked drag. Both used disposable QA apps. First-time discovery on a physical phone remains open. The orange resident remains autonomous pending matching full-body pickup art.
