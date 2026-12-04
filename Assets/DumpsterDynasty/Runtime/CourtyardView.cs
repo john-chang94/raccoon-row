@@ -15,6 +15,14 @@ namespace DumpsterDynasty
         private static readonly Rect RightLeafUv = GateAtlasUv(46, 24, 42, 90);
         private static readonly Rect PostUv = GateAtlasUv(90, 14, 24, 100);
         private Texture2D gateAtlas;
+        [Header("Courtyard cosmetics")]
+        [Tooltip("Catalog ID for the green resident. Clear to remove.")]
+        [SerializeField] private string residentAccessory = CourtyardAttachments.Clip;
+        [Tooltip("Catalog ID for the Snack Stash. Clear to remove.")]
+        [SerializeField] private string stashOrnament = CourtyardAttachments.Plaque;
+        private CourtyardAttachments attachments;
+        private string ClipFor(int slot) => slot == 0 ? residentAccessory : null;
+
         private Texture2D furnishings, residentPoses, scenery, projectedFurnishings;
         private readonly bool[] projectedFacesLeft = new bool[3];
         private const float NestLeft = 32f, NestTop = 419f;
@@ -110,8 +118,10 @@ namespace DumpsterDynasty
             scenery = Resources.Load<Texture2D>("RaccoonRowProjectedScenery");
             gateAtlas = Resources.Load<Texture2D>(GateAtlasResource);
             furnishings = Resources.Load<Texture2D>("RaccoonRowFurnishings");
+            attachments = CourtyardAttachments.Load();
             residentPoses = Resources.Load<Texture2D>("RaccoonRowResidentPoses");
-            interactionPoses = Resources.Load<Texture2D>("RaccoonRowResidentInteraction");
+            interactionPoses[0] = Resources.Load<Texture2D>("RaccoonRowResidentInteraction");
+            interactionPoses[1] = Resources.Load<Texture2D>("RaccoonRowOrangeInteraction");
             long now = System.DateTime.UtcNow.Ticks;
             var snapshot = saveStore?.Load(out recoveredBackup);
             if (snapshot != null) lastSavedUtc = snapshot.savedUtcTicks;
@@ -271,7 +281,7 @@ namespace DumpsterDynasty
                 Vector2 velocity = CourtyardProjection.Direction(resident.WalkVelocity);
                 if (Mathf.Abs(velocity.x) > 0.25f) projectedFacesLeft[slot] = velocity.x < 0;
                 bool traveling = slot == Model.TravelSlot;
-                if ((!traveling || Model.ShowTraveler) && (slot != 0 || residentGesture != ResidentGesture.Held))
+                if ((!traveling || Model.ShowTraveler) && (slot != gestureSlot || residentGesture != ResidentGesture.Held))
                     AddActor(ref count, resident, PortraitFor(slot), slot, traveling);
             }
             for (int i = 0; i < count; i++)
@@ -442,7 +452,7 @@ namespace DumpsterDynasty
             new Rect((flip ? cell.xMax : cell.x) / 256f, (512f - cell.yMax) / 512f,
                 (flip ? -cell.width : cell.width) / 256f, cell.height / 512f);
 
-        private static Rect ResidentPoseCell(int slot, bool sleeping)
+        public static Rect ResidentPoseCell(int slot, bool sleeping)
         {
             float column = 84f * slot;
             return sleeping ? new Rect(column + 2, 1, 80, 49) : new Rect(column + 4, 54, 69, 69);
@@ -466,7 +476,8 @@ namespace DumpsterDynasty
         {
             if (projectedFurnishings == null) return;
             Rect uv = new Rect((cell % 4) * 0.25f, (2 - cell / 4) / 3f, 0.25f, 1f / 3f);
-            GUI.DrawTextureWithTexCoords(new Rect(anchor.x - 64, anchor.y - 80, 128, 128), projectedFurnishings, uv);
+            attachments.Draw(new Rect(anchor.x - 64, anchor.y - 80, 128, 128), projectedFurnishings, uv,
+                cell == 0 ? stashOrnament : null, "stash", false);
         }
 
         private void DrawStash()
@@ -551,7 +562,10 @@ namespace DumpsterDynasty
                 out Vector2 shoulder, out Vector2 lean) * scale;
             shoulder *= scale;
             if (residentPoses != null)
-                DrawResidentFigure(stance, ResidentFigureCell(slot, Mathf.RoundToInt(-lean.x / 4.5f), true), false);
+            {
+                int bend = Mathf.RoundToInt(-lean.x / 4.5f);
+                DrawResidentFigure(stance, ResidentFigureCell(slot, bend, true), false, slot, CourtyardAttachments.Sort[bend]);
+            }
             Vector2 direction = paw - shoulder;
             float units = direction.magnitude / 20f;
             if (units > 0.01f)
@@ -609,22 +623,23 @@ namespace DumpsterDynasty
             bool left = !standing && projectedFacesLeft[slot];
             // Four equal authored poses: continuous coat/hip/leg silhouettes, with
             // modest stride and rounded paws. Model speed, routes and phase are unchanged.
-            DrawResidentFigure(position, ResidentFigureCell(slot, frame), left);
+            DrawResidentFigure(position, ResidentFigureCell(slot, frame), left, slot,
+                frame < 0 ? "idle" : CourtyardAttachments.Walk[frame]);
         }
 
-        private void DrawResidentFigure(Vector2 position, Rect cell, bool left)
+        private void DrawResidentFigure(Vector2 position, Rect cell, bool left, int slot, string pose)
         {
             // Original full-body source pivot (200,388), uniform .135 scale.
             // Mirroring about source x=200 preserves the same yard/blanket datum.
             float scale = CourtyardProjection.ActorScale;
-            GUI.DrawTextureWithTexCoords(new Rect(position.x - 27 * scale, position.y - 52.38f * scale, 54 * scale, 54 * scale),
-                residentPoses, ResidentUv(cell, left));
+            attachments.Draw(new Rect(position.x - 27 * scale, position.y - 52.38f * scale, 54 * scale, 54 * scale),
+                residentPoses, ResidentUv(cell, left), ClipFor(slot), pose, left);
         }
 
         private void DrawRaccoon(CourtyardModel.Raccoon raccoon, Texture2D portrait, int slot, bool traveling)
         {
             Vector2 pos = CourtyardProjection.ToScreen(raccoon.Position);
-            if (slot == 0 && DrawResidentInteraction(pos)) return;
+            if (slot == gestureSlot && DrawResidentInteraction(pos)) return;
             float actorScale = CourtyardProjection.ActorScale;
             bool sleeping = !traveling && raccoon.Activity == CourtyardModel.Activity.Rest;
             bool seated = !traveling && raccoon.Activity == CourtyardModel.Activity.EatCookie;
@@ -640,8 +655,8 @@ namespace DumpsterDynasty
                 float breath = sleeping ? 0.9f * Mathf.Sin(raccoon.ActivityAge * 2.9f) : 0f;
                 float height = (sleeping ? 33f + breath : 46f) * actorScale;
                 float width = (sleeping ? 54f : 46f) * actorScale;
-                GUI.DrawTextureWithTexCoords(new Rect(pos.x - width / 2f, pos.y - height + 2, width, height),
-                    residentPoses, ResidentUv(ResidentPoseCell(slot, sleeping)));
+                attachments.Draw(new Rect(pos.x - width / 2f, pos.y - height + 2, width, height),
+                    residentPoses, ResidentUv(ResidentPoseCell(slot, sleeping)), ClipFor(slot), sleeping ? "rest" : "eat", false);
             }
             else if (sorting)
                 DrawSorter(raccoon, slot, portrait);

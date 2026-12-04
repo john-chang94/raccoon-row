@@ -61,6 +61,7 @@ public static class ResidentGestureSmoke
             Vector2 foot = CourtyardProjection.ToScreen(original);
             Vector2 hit = foot - new Vector2(0, 22);
             float now = Time.unscaledTime;
+            VerifyOrange(yard, now);
             VerifyTapFrames(hit, now);
             Hold(hit, now);
             Require((int)Call("ResidentFrame", now + .45f) == 3 &&
@@ -113,6 +114,61 @@ public static class ResidentGestureSmoke
             EditorApplication.Exit(0);
         }
         catch (Exception ex) { Debug.LogException(ex); EditorApplication.Exit(1); }
+    }
+
+    private static void VerifyOrange(CourtyardModel yard, float now)
+    {
+        var orange = yard.ResidentAt(1);
+        var green = yard.ResidentAt(0);
+        var position = typeof(CourtyardModel.Raccoon).GetProperty("Position");
+        var original = orange.Position;
+        var activity = orange.Activity;
+        try
+        {
+            position.SetValue(orange, green.Position);
+            var overlap = CourtyardProjection.ToScreen(green.Position) - new Vector2(0, 22);
+            SetActivity(orange, CourtyardModel.Activity.Rest);
+            Press(12, overlap, TouchPhase.Began, now);
+            Require(State == "None", "Press went through a resting foreground resident.");
+            SetActivity(orange, CourtyardModel.Activity.Roam);
+            VerifyTapFrames(overlap, now);
+            Hold(overlap, now);
+            Require((int)Type.GetField("gestureSlot", Private).GetValue(view) == 1,
+                "Equal-depth pickup did not choose the last-drawn resident.");
+            var landing = new Vector2(220, 448);
+            var target = CourtyardProjection.ToScreen(landing) - new Vector2(0, 22);
+            var greenOrigin = green.Position;
+            Press(13, target, TouchPhase.Ended, now + .5f);
+            Require(State == "Held", "A second pointer released orange.");
+            Press(12, target, TouchPhase.Ended, now + .6f);
+            Require(State == "Drop" && Vector2.Distance(orange.Position, landing) < .01f &&
+                green.Position == greenOrigin, "Orange landing moved the wrong body.");
+            for (int i = 0; i < 3; i++)
+                Require((int)Call("ResidentFrame", now + .65f + i * .24f) == 7 + i, "Orange drop order failed.");
+            Call("CancelResidentGesture");
+            Hold(target, now);
+            Press(12, new Vector2(180, 220), TouchPhase.Ended, now + .6f);
+            Require(State == "None" && Vector2.Distance(orange.Position, landing) < .01f,
+                "Blocked orange drop displaced the resident.");
+            Hold(target, now);
+            try
+            {
+                Type.GetField("buildOpen", Private).SetValue(view, true);
+                Call("UpdateResidentPointer");
+                Require(State == "None", "Build overlay did not cancel orange pickup.");
+            }
+            finally { Type.GetField("buildOpen", Private).SetValue(view, false); }
+            Hold(target, now);
+            Call("OnApplicationPause", true);
+            Require(State == "None", "Orange remained held after pause.");
+            Debug.Log("RR_ORANGE_PASS fixed-frame taps, overlapping residents, owner, landing, drop order and pause");
+        }
+        finally
+        {
+            Call("CancelResidentGesture");
+            position.SetValue(orange, original);
+            SetActivity(orange, activity);
+        }
     }
 
     private static void VerifyHeldSave(CourtyardModel yard)

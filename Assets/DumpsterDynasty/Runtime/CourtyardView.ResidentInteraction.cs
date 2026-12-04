@@ -12,7 +12,9 @@ namespace DumpsterDynasty
         private const float TapPoseSeconds = .45f;
         private const float DropFrameSeconds = .24f;
         private const float LiftPixels = 12f;
-        private Texture2D interactionPoses;
+        private readonly Texture2D[] interactionPoses = new Texture2D[2];
+        private int gestureSlot = -1;
+        private readonly int[] previousTap = { -1, -1 };
         private ResidentGesture residentGesture;
         private int residentPointer;
         private int tapFrame = -1;
@@ -22,7 +24,6 @@ namespace DumpsterDynasty
 
         private void UpdateResidentPointer()
         {
-            if (interactionPoses == null) return;
             float now = Time.unscaledTime;
             if (residentGesture == ResidentGesture.Tap && now - residentGestureStart >= TapPoseSeconds ||
                 residentGesture == ResidentGesture.Drop && now - residentGestureStart >= 3 * DropFrameSeconds)
@@ -72,23 +73,35 @@ namespace DumpsterDynasty
             !new Rect(0, 0, 360, 558).Contains(point) ||
             ((Model.HasReturnSummary || recoveredBackup || saveIssue) && new Rect(14, 131, 332, 33).Contains(point));
 
+        // Match DrawCrew depth, including the later slot drawn on top at equal depth.
+        // An ineligible foreground resident still occludes the one behind it.
+        private int ResidentAtPointer(Vector2 point)
+        {
+            int nearest = -1;
+            float depth = float.NegativeInfinity;
+            for (int slot = 0; slot < Model.CrewCount; slot++)
+            {
+                if (slot == Model.TravelSlot && !Model.ShowTraveler) continue;
+                Vector2 foot = CourtyardProjection.ToScreen(Model.ResidentAt(slot).Position);
+                if (foot.y >= depth && new Rect(foot.x - 22, foot.y - 45, 44, 46).Contains(point))
+                {
+                    depth = foot.y;
+                    nearest = slot;
+                }
+            }
+            return nearest;
+        }
+
         private void ProcessResidentPointer(int id, Vector2 point, TouchPhase phase, float now)
         {
             if (phase == TouchPhase.Began)
             {
-                if (residentGesture != ResidentGesture.None || !Model.CanInteractWithResident(0) ||
-                    ResidentInputBlocked(point)) return;
-                Vector2 foot = CourtyardProjection.ToScreen(Model.ResidentAt(0).Position);
-                if (!new Rect(foot.x - 22, foot.y - 45, 44, 46).Contains(point)) return;
-                // Prefer a nearer visible resident when the two silhouettes overlap.
-                for (int slot = 1; slot < Model.CrewCount; slot++)
-                {
-                    if (slot == Model.TravelSlot && !Model.ShowTraveler) continue;
-                    Vector2 other = CourtyardProjection.ToScreen(Model.ResidentAt(slot).Position);
-                    if (other.y >= foot.y && new Rect(other.x - 22, other.y - 45, 44, 46).Contains(point))
-                        return;
-                }
+                if (residentGesture != ResidentGesture.None || ResidentInputBlocked(point)) return;
+                int slot = ResidentAtPointer(point);
+                if (slot < 0 || slot >= interactionPoses.Length || interactionPoses[slot] == null ||
+                    !Model.CanInteractWithResident(slot)) return;
 
+                gestureSlot = slot;
                 residentPointer = id;
                 residentPress = point;
                 residentGestureStart = now;
@@ -107,7 +120,7 @@ namespace DumpsterDynasty
             if (residentGesture == ResidentGesture.Pressed)
             {
                 if ((point - residentPress).sqrMagnitude > TapSlop * TapSlop || ResidentInputBlocked(point) ||
-                    !Model.CanInteractWithResident(0))
+                    !Model.CanInteractWithResident(gestureSlot))
                 {
                     CancelResidentGesture();
                     return;
@@ -120,23 +133,25 @@ namespace DumpsterDynasty
                     CancelResidentGesture();
                     return;
                 }
-                if (!Model.TryBeginResidentInteraction(0))
+                if (!Model.TryBeginResidentInteraction(gestureSlot))
                 {
                     CancelResidentGesture();
                     return;
                 }
 
-                residentFacesLeft = projectedFacesLeft[0];
+                residentFacesLeft = projectedFacesLeft[gestureSlot];
                 residentGestureStart = now;
                 if (phase == TouchPhase.Ended)
                 {
                     // Sample among all three on the first tap, then vary without immediate repeats.
-                    tapFrame = tapFrame < 0 ? Random.Range(0, 3) : (tapFrame + Random.Range(1, 3)) % 3;
+                    int last = previousTap[gestureSlot];
+                    tapFrame = last < 0 ? Random.Range(0, 3) : (last + Random.Range(1, 3)) % 3;
+                    previousTap[gestureSlot] = tapFrame;
                     residentGesture = ResidentGesture.Tap;
                     return;
                 }
 
-                residentGround = CourtyardProjection.ToScreen(Model.ResidentAt(0).Position);
+                residentGround = CourtyardProjection.ToScreen(Model.ResidentAt(gestureSlot).Position);
                 residentGroundOffset = residentGround - point;
                 residentGesture = ResidentGesture.Held;
             }
@@ -167,6 +182,7 @@ namespace DumpsterDynasty
         {
             Model?.EndResidentInteraction();
             residentGesture = ResidentGesture.None;
+            gestureSlot = -1;
         }
 
         private bool DrawResidentInteraction(Vector2 foot)
@@ -200,8 +216,8 @@ namespace DumpsterDynasty
             float y = 1f - (frame / 4 + 1) / 3f;
             var uv = residentFacesLeft ? new Rect(x + .25f, y, -.25f, 1f / 3f) :
                 new Rect(x, y, .25f, 1f / 3f);
-            GUI.DrawTextureWithTexCoords(new Rect(foot.x - 27 * scale, foot.y - 52.38f * scale,
-                54 * scale, 54 * scale), interactionPoses, uv);
+            attachments.Draw(new Rect(foot.x - 27 * scale, foot.y - 52.38f * scale,
+                54 * scale, 54 * scale), interactionPoses[gestureSlot], uv, ClipFor(gestureSlot), CourtyardAttachments.Gesture[frame], residentFacesLeft);
         }
     }
 }

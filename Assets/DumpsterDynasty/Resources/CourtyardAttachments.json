@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "mounts": [
+    {
+      "id": "green.head",
+      "poses": [
+        {"pose": "idle", "x": 0.325, "y": 0.195, "angle": 0},
+        {"pose": "walk0", "x": 0.325, "y": 0.195, "angle": 0},
+        {"pose": "walk1", "x": 0.325, "y": 0.195, "angle": 0},
+        {"pose": "walk2", "x": 0.325, "y": 0.195, "angle": 0},
+        {"pose": "walk3", "x": 0.325, "y": 0.195, "angle": 0},
+        {"pose": "sort0", "x": 0.325, "y": 0.195, "angle": 0},
+        {"pose": "sort1", "x": 0.245, "y": 0.195, "angle": 0},
+        {"pose": "sort2", "x": 0.155, "y": 0.195, "angle": 0},
+        {"pose": "eat", "x": 0.175, "y": 0.205, "angle": 0},
+        {"pose": "rest", "hidden": true},
+        {"pose": "tap0", "x": 0.335, "y": 0.185, "angle": 0},
+        {"pose": "tap1", "x": 0.325, "y": 0.225, "angle": 0},
+        {"pose": "tap2", "x": 0.305, "y": 0.235, "angle": 0},
+        {"pose": "held0", "x": 0.305, "y": 0.235, "angle": 0},
+        {"pose": "held1", "x": 0.295, "y": 0.235, "angle": 0},
+        {"pose": "held2", "x": 0.295, "y": 0.245, "angle": 0},
+        {"pose": "held3", "x": 0.305, "y": 0.225, "angle": 0},
+        {"pose": "drop0", "x": 0.335, "y": 0.205, "angle": 0},
+        {"pose": "drop1", "x": 0.345, "y": 0.185, "angle": 0},
+        {"pose": "drop2", "x": 0.335, "y": 0.185, "angle": 0}
+      ]
+    },
+    {
+      "id": "stash.front-board",
+      "poses": [
+        {"pose": "stash", "x": 0.43, "y": 0.685, "angle": 12}
+      ]
+    }
+  ],
+  "parts": [
+    {
+      "id": "sage-leaf-clip",
+      "mount": "green.head",
+      "texture": "PressedLeaf",
+      "width": 0.225,
+      "inFront": true,
+      "mirror": true
+    },
+    {
+      "id": "sage-leaf-plaque",
+      "mount": "stash.front-board",
+      "texture": "PressedLeaf",
+      "width": 0.117,
+      "inFront": true,
+      "mirror": true
+    }
+  ]
+}

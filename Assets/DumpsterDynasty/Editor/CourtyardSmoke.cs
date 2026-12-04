@@ -40,6 +40,7 @@ namespace DumpsterDynasty.Editor
                         VerifyGateChoreography();
                         VerifyWalkPresentation();
                         VerifyResidentConstruction();
+                        VerifyAttachments();
                         VerifySharedResidentActions();
                         VerifyNestAndSnackSpots();
                         VerifyGrowthWithCommonLoot();
@@ -62,6 +63,37 @@ namespace DumpsterDynasty.Editor
                     EditorApplication.isPlaying = true;
                 };
             };
+        }
+
+        private static void VerifyAttachments()
+        {
+            var layers = CourtyardAttachments.Load();
+            var host = new Rect(16, 64, 48, 45);
+            void Check(string id, string pose)
+            {
+                Require(layers.TryPlace(id, pose, host, false, out var right), "Missing right attachment for " + pose);
+                Require(layers.TryPlace(id, pose, host, true, out var left), "Missing left attachment for " + pose);
+                Require(right.inFront && !right.flip && left.flip && left.angle == -right.angle &&
+                    Mathf.Abs(right.rect.center.x + left.rect.center.x - host.center.x * 2) < .001f &&
+                    left.rect.center.y == right.rect.center.y && right.rect.size == left.rect.size &&
+                    host.Contains(right.rect.center), "Attachment registration failed for " + pose);
+                var lifted = host;
+                lifted.y -= 12;
+                Require(layers.TryPlace(id, pose, lifted, false, out var moved) &&
+                    Mathf.Abs(right.rect.center.y - moved.rect.center.y - 12) < .001f,
+                    "Attachment lost its host datum for " + pose);
+            }
+            Check(CourtyardAttachments.Clip, "idle");
+            Check(CourtyardAttachments.Clip, "eat");
+            foreach (string pose in CourtyardAttachments.Walk) Check(CourtyardAttachments.Clip, pose);
+            foreach (string pose in CourtyardAttachments.Sort) Check(CourtyardAttachments.Clip, pose);
+            foreach (string pose in CourtyardAttachments.Gesture) Check(CourtyardAttachments.Clip, pose);
+            Check(CourtyardAttachments.Plaque, "stash");
+            Require(!layers.TryPlace(CourtyardAttachments.Clip, "rest", host, false, out _) &&
+                !layers.TryPlace(CourtyardAttachments.Clip, "stash", host, false, out _) &&
+                !layers.TryPlace(null, "idle", host, false, out _) &&
+                !layers.TryPlace("absent", "idle", host, false, out _), "Missing or hidden parts must leave the base clear.");
+            Debug.Log("RR_ATTACHMENTS_PASS 19 visible resident frames, both facings, lift, furnishing, off and hidden cases");
         }
 
         private static void VerifyProjectedCourtyard()
