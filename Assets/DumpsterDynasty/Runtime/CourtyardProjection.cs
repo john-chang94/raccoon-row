@@ -43,18 +43,18 @@ namespace DumpsterDynasty
             }
         }
 
-        // Nonoverlapping projected tap cells around the existing 21 footprint centers.
-        // Choosing a blocked point is allowed so the normal clearance explanation remains available.
+        // Return the snapped cell even beyond valid ground. The view must retain an invalid ghost.
+        public static Vector2Int PickCell(Vector2 screen, CourtyardGrid.Building building)
+        {
+            Vector2 tile = ScreenToTile(screen) - (Vector2)CourtyardGrid.Footprint(building) * .5f;
+            return new Vector2Int(Mathf.FloorToInt(tile.x + .5f), Mathf.FloorToInt(tile.y + .5f));
+        }
+
         public static bool TryPickAnchor(Vector2 screen, CourtyardGrid.Building building, out int anchor)
         {
-            Vector2 tile = ScreenToTile(screen);
-            int x = Mathf.FloorToInt(tile.x - 0.5f), y = Mathf.FloorToInt(tile.y - 0.5f);
-            anchor = -1;
-            if (x < 0 || x >= CourtyardGrid.Columns || y < 0 || y >= CourtyardGrid.Rows) return false;
-            int candidate = CourtyardGrid.Anchor(x, y);
-            if (!CourtyardGrid.Fits(candidate, building)) return false;
-            anchor = candidate;
-            return true;
+            Vector2Int cell = PickCell(screen, building);
+            anchor = CourtyardGrid.Anchor(cell.x, cell.y);
+            return CourtyardGrid.Fits(anchor, building);
         }
     }
 }

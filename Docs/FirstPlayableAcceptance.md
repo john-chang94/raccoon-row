@@ -62,7 +62,7 @@ Physical-device first impression, sustained frame time, power/thermal behavior a
 
 ## Resident interaction checkpoint
 
-In the ordinary courtyard, tap either roaming starting resident for one held expression. Hold for 0.35 seconds to lift it, then drag to the open approach strip or release on its original free footing. A valid release plays three reaction frames before roaming resumes. A blocked release, lost focus or second touch clears the gesture. Working and traveling residents are ineligible.
+In the ordinary courtyard, tap either roaming starting resident for one held expression. Hold for 0.35 seconds to lift it, then drag the ground shadow to unoccupied ground in the existing buildable yard or its front approach. A blocked yard target shows a cross, and releasing there returns the resident to its pickup spot. A valid release plays three reaction frames before roaming resumes. A blocked release, lost focus or second touch clears the gesture. Working and traveling residents are ineligible.
 
 Run `ResidentGestureSmoke.Run` using the same isolated batch Play Mode convention as the courtyard smoke tests. It checks frame selection, pointer ownership, placement and trip arbitration, and a primary save written during a hold. Run `DumpsterDynasty.Editor.CourtyardLoopSmoke.Run` separately for the complete progression and away-return loop.
 
@@ -73,3 +73,30 @@ On December 3, 2026 the Pixel 9 emulator verified tap variation, Build intercept
 Use the green resident's leaf clip and the Snack Stash front-board plaque from the [attachment authoring guide](Art/README.md#removable-courtyard-attachments). From a fresh courtyard, place the Stash and follow the first snack visit through approach, tray contact, carry and seated bite. The clip should stay at the ear through facing changes, with the eyes, receiving paw and cookie distinguishable. The plaque stays on the crate as the resident passes it.
 
 For repeatable depth checks, compare the same pose with both parts off, clip only and both parts on. Put the resident behind the crate, then in front. The crate should cover the resident wherever their silhouettes overlap on the far side. On the near side, visible plaque pixels should be a subset of its unobstructed silhouette. Pick up a free resident, drag across the crate and release on clear ground. Check the lifted figure, grounded shadow, three distinct landing expressions and first autonomous step at courtyard scale.
+
+
+### Ground routes and placement
+
+The grid extends across visible courtyard ground. Original plot IDs keep their eight-column encoding; appended IDs cover the remaining ground without renumbering saved placements. With the placement tray open, pick an outer center and compare the preview with the committed position after relaunch. A move onto occupied feet must be rejected before any cost or position changes.
+
+Follow a roaming and a resting resident through the gate. On unobstructed ground the approach to the inside sill is straight. At a building, the foot should turn only at necessary clearance corners. On return the same rule applies from the sill to the home position. Watch each enabled Nest mat through its front entrance, including the third after upgrade. Test drops on unoccupied buildable floor, the walking apron, and the solid rear rail. Sleeping, snack and sorting capacity follow the existing activity rules.
+
+
+## December 10 full-ground placement follow-up
+
+- Open the saved Courtyard scene at 360×640 portrait. Build shows the full visible floor grid; selection immediately displays the correct Stash/Sort sprite.
+- Drag through clear foreground cells, gate/fence, Nest, shrubs, a resident and an occupied furnishing. Keep the preview at the dragged snapped cell, green only when valid, red otherwise. Release does not confirm. Invalid Place/Move cannot spend or move anything.
+- Confirm a clear extended placement, cancel relocation, then test a valid free move. Load through the normal opt-in Editor save path using an isolated directory; preserve placement and balance with no transient ghost.
+- Keep all 40 existing anchor IDs and v1 plot migration. Validate Nest mats, cookie/sort contacts, arrival points, gate access and shortest clear routing after placement. The isolated first-visit fixture currently accepts 55 layouts, including 20 foreground positions; live feet can temporarily invalidate candidates.
+- Run `PlacementSmoke.Run`, `DumpsterDynasty.Editor.CourtyardSmoke.Run`, and `ResidentGestureSmoke.Run`. The placement suite with the README's isolated save arguments exercises an actual Courtyard scene reload. Native iOS/Android touch and hardware performance remain unverified in this pass.
+
+
+## December 10 selected-building controls
+
+- Tap a placed Snack Stash or Sort Station, or select an owned item in Build. The building name and adjacent Move/Upgrade controls replace the main bar. No Flip, Back or “Move for free” subtitle. Upgrade is disabled and labeled “Not available yet”: no next-stage art, costs or benefits are defined for either furnishing.
+- Tap anywhere outside the menu, including HUD, residents, another building, side/bottom margins and safe-area letterboxing. Deselect only: do not activate the control or resident underneath, or switch selection. A drag, canceled pointer or second touch must not turn into a tap. A subsequent fresh gesture can use the main bar or resident normally.
+- Move opens Cancel and Confirm move with the full-ground grid and immediate preview. Drag over valid ground, gate and another furnishing. Invalid red previews stay at the pointed location and cannot confirm. Cancel restores the original placement and selection; confirmation returns to the selected bar. Both moves remain free. Outside dismissal does not interrupt placement.
+- The fixed Nest exposes its existing Upgrade, then Welcome Pip. Before the first haul, Upgrade explains the prerequisite; after growth, it says Fully upgraded. Do not offer unsupported movement. Existing growth actions also remain available from the main yard.
+- Save after a move and Nest/Pip growth, then reload through normal Awake. Positions, balance and any previously saved facing survive; transient selection/preview clear. Old v1 and v2 saves default to original facing. Passive mirrored attachments and cookie/washer contacts remain compatible with earlier saves; there is no active flip action.
+
+`BuildingMenuSmoke.Run`, `PlacementSmoke.Run`, `ResidentGestureSmoke.Run` and `DumpsterDynasty.Editor.CourtyardSmoke.Run` passed in an isolated project. They cover exclusive mouse/touch-phase outside ownership, three safe-area layouts, placeholders without charge, real Nest growth, free move confirm/cancel, working interactions, old saves, actual scene reload and shortest clear routes. Visible 360×640 Courtyard Play Mode checks cover Build, immediate preview, red gate/Nest targets, confirmed placement, selected controls, disabled Upgrade, move/cancel, HUD/other-building/bottom/side dismissal and real Nest upgrade/recruitment. The continuous `CourtyardLoopSmoke.Run` also passed first visit, both trips, sorting, a 24-hour return, duplicate callbacks and durable receipts. Visible opt-in stop/restart retained the moved Stash, prior facing, Nest/Pip growth and seven Scrap with no selected menu; the Sort menu and canceled occupied move were also checked. Native simulator/device touch was not run: this Unity installation has only MacStandaloneSupport; no modules were installed. Private code baselines and test logs are under `~/Library/Logs/RaccoonRow-upgrade-menu-20261210`; portrait captures are retained in the private task transcript.

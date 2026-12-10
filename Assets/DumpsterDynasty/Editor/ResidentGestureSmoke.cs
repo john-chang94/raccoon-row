@@ -61,6 +61,7 @@ public static class ResidentGestureSmoke
             Vector2 foot = CourtyardProjection.ToScreen(original);
             Vector2 hit = foot - new Vector2(0, 22);
             float now = Time.unscaledTime;
+            VerifyCompactTouch();
             VerifyOrange(yard, now);
             VerifyTapFrames(hit, now);
             Hold(hit, now);
@@ -88,7 +89,7 @@ public static class ResidentGestureSmoke
             Require(State == "None", "Placement did not cancel the active hold.");
             yard.CancelPlacement();
             Hold(hit, now);
-            Vector2 target = new Vector2(155, 448);
+            Vector2 target = new Vector2(155, 441); // Walking apron, beyond the build cells.
             Vector2 end = hit + CourtyardProjection.ToScreen(target) - foot;
             Press(12, end, TouchPhase.Moved, now + .5f);
             Require(resident.Position == original, "Visual drag mutated the real ground position.");
@@ -103,6 +104,10 @@ public static class ResidentGestureSmoke
             Press(12, new Vector2(180, 220), TouchPhase.Ended, now + .5f);
             Require(State == "None" && Vector2.Distance(target, resident.Position) < .01f, "Blocked ground displaced or reacted.");
             Hold(hit, now);
+            var rearRail = CourtyardProjection.ToScreen(new Vector2(155, 452)) - new Vector2(0, 22);
+            Press(12, rearRail, TouchPhase.Ended, now + .6f);
+            Require(State == "None" && Vector2.Distance(target, resident.Position) < .01f, "Landed on the Nest rail.");
+            Hold(hit, now);
             VerifyHeldSave(yard);
             Call("OnApplicationPause", true);
             Press(12, hit, TouchPhase.Ended, now + .5f);
@@ -114,6 +119,25 @@ public static class ResidentGestureSmoke
             EditorApplication.Exit(0);
         }
         catch (Exception ex) { Debug.LogException(ex); EditorApplication.Exit(1); }
+    }
+
+    private static void VerifyCompactTouch()
+    {
+        // Compact notched portrait in logical points, with unequal top/bottom insets.
+        var display = new Vector2(375, 812);
+        var safe = new Rect(0, 34, 375, 728);
+        CourtyardView.CanvasViewport(display, safe, out float scale, out Vector2 origin);
+        foreach (Vector2 ground in new[] { new Vector2(70, 451), new Vector2(285, 320),
+            new Vector2(77, 300), new Vector2(282, 453) })
+        {
+            Vector2 foot = CourtyardProjection.ToScreen(ground);
+            Vector2 grab = new Vector2(3, 22);
+            Vector2 topLeft = origin + (foot - grab) * scale;
+            Vector2 physical = new Vector2(topLeft.x, display.y - topLeft.y);
+            Vector2 recovered = CourtyardView.ResidentCanvasPoint(physical, display, safe);
+            Require(Vector2.Distance(CourtyardProjection.ToWorld(recovered + grab), ground) < .001f,
+                "Compact safe-area touch missed its rendered ground shadow.");
+        }
     }
 
     private static void VerifyOrange(CourtyardModel yard, float now)
@@ -132,10 +156,20 @@ public static class ResidentGestureSmoke
             Require(State == "None", "Press went through a resting foreground resident.");
             SetActivity(orange, CourtyardModel.Activity.Roam);
             VerifyTapFrames(overlap, now);
+            var pickupOrigin = orange.Position;
+            Press(12, overlap, TouchPhase.Began, now);
+            yard.Tick(.1f);
+            Require(orange.Position == pickupOrigin, "Autonomy moved the resident during the press");
+            var jitter = overlap + new Vector2(11, 3);
+            Press(12, jitter, TouchPhase.Moved, now + .1f);
+            Press(12, jitter, TouchPhase.Stationary, now + .4f);
+            Require(State == "Held", "Finger jitter lost the captured resident.");
+            Call("CancelResidentGesture");
+            position.SetValue(green, orange.Position);
             Hold(overlap, now);
             Require((int)Type.GetField("gestureSlot", Private).GetValue(view) == 1,
                 "Equal-depth pickup did not choose the last-drawn resident.");
-            var landing = new Vector2(220, 448);
+            var landing = new Vector2(278, 310);
             var target = CourtyardProjection.ToScreen(landing) - new Vector2(0, 22);
             var greenOrigin = green.Position;
             Press(13, target, TouchPhase.Ended, now + .5f);

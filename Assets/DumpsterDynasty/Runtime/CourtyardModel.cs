@@ -15,15 +15,21 @@ namespace DumpsterDynasty
         public const string FirstFindName = "Blue Bottle Cap";
         public const float EatSeconds = 2.1f;
         public const float SortSeconds = 1.8f;
-        private static readonly Vector2[] NestSpots =
+        // Approach the inside sill, then cross its threshold on the gate axis.
+        private const int GateApproach = 1, GateCrossing = 2;
+        private readonly System.Collections.Generic.Dictionary<(int,int),CourtyardNavigation> layouts =
+            new System.Collections.Generic.Dictionary<(int,int),CourtyardNavigation>();
+
+        private CourtyardNavigation Layout(int stash, int sort)
         {
-            new Vector2(67, 488), new Vector2(116, 467), new Vector2(170, 489)
-        };
-        private static readonly Vector2[] GateRoute =
-        {
-            new Vector2(330, CourtyardGrid.ApproachLaneY), new Vector2(330, 265),
-            new Vector2(180, 265), new Vector2(180, 230)
-        };
+            if (!layouts.TryGetValue((stash,sort), out var nav))
+                layouts[(stash,sort)] = nav = new CourtyardNavigation(stash,sort);
+            return nav;
+        }
+
+        public CourtyardNavigation Navigation => Layout(StashPlot, SortPlot);
+        private static Vector2 Home(int slot) => slot == 0 ? new Vector2(106,424) :
+            slot == 1 ? new Vector2(249,442) : new Vector2(190,439);
 
         public enum TripStage { None, Departing, Scavenging, Returning }
         public TripStage ScavengeStage { get; private set; }
@@ -68,19 +74,19 @@ namespace DumpsterDynasty
         private float returnGateElapsed;
         private float departureGateCloseRemaining;
 
-        // The last two route legs are the horizontal approach and the actual doorway crossing.
+        // The indoor approach can be diagonal. Only the final crossing follows the fixed gate axis.
         // Ease from the raccoon's position so the door is already clear when its feet hit the threshold.
         public float GateOpening
         {
             get
             {
-                int cross = GateRoute.Length - 1;
+                const int cross = GateCrossing;
                 float amount = 0;
                 if (ScavengeStage == TripStage.Departing)
                 {
                     if (routeIndex == cross) return 1;
                     if (routeIndex == cross - 1)
-                        amount = 1 - Vector2.Distance(Traveler.Position, GateRoute[cross - 1]) / GateApproachDistance;
+                        amount = 1 - Vector2.Distance(Traveler.Position, CourtyardNavigation.GateMouth) / GateApproachDistance;
                 }
                 else if (ScavengeStage == TripStage.Scavenging)
                 {
@@ -91,7 +97,7 @@ namespace DumpsterDynasty
                 {
                     if (routeIndex == cross) amount = returnGateElapsed / GateSwingSeconds;
                     else if (routeIndex == cross - 1)
-                        amount = 1 - Vector2.Distance(Traveler.Position, GateRoute[cross - 1]) / GateApproachDistance;
+                        amount = 1 - Vector2.Distance(Traveler.Position, CourtyardNavigation.GateMouth) / GateApproachDistance;
                 }
                 return Mathf.SmoothStep(0, 1, amount);
             }
@@ -144,7 +150,7 @@ namespace DumpsterDynasty
             TripCompletedWhileAway = false;
             // Lock the zone roll at departure so closing the game cannot reroll this trip.
             pendingScrap = roll() < 0.8f ? 2 : 4;
-            routeIndex = 0;
+            routeIndex = GateApproach;
             returnGateElapsed = 0;
             departureGateCloseRemaining = 0;
             ProgressRevision++;
@@ -182,7 +188,7 @@ namespace DumpsterDynasty
         public CourtyardSnapshot Capture(long utcTicks) => new CourtyardSnapshot
         {
             version = CourtyardSaveStore.CurrentVersion, savedUtcTicks = utcTicks, scrap = Scrap, food = Food, stashPlot = StashPlot,
-            sortPlot = SortPlot, nestUpgraded = IsNestUpgraded, recruited = Recruit != null,
+            sortPlot = SortPlot, stashFlipped = StashFlipped, sortFlipped = SortFlipped, nestUpgraded = IsNestUpgraded, recruited = Recruit != null,
             trips = CompletedTrips, tripScrap = pendingScrap, tripSeconds = ScavengeRemaining, tripResident = travelSlot + 1,
             bottleCapUnread = IsBottleCapUnread,
             returnAwayScrap = ReturnAwayScrap, returnTripScrap = ReturnTripScrap,
@@ -197,6 +203,8 @@ namespace DumpsterDynasty
             yard.Food = state.food;
             yard.StashPlot = state.version == 1 ? CourtyardGrid.FromLegacyPlot(state.stashPlot) : state.stashPlot;
             yard.SortPlot = state.version == 1 ? CourtyardGrid.FromLegacyPlot(state.sortPlot) : state.sortPlot;
+            yard.StashFlipped = yard.StashPlot >= 0 && state.stashFlipped;
+            yard.SortFlipped = yard.SortPlot >= 0 && state.sortFlipped;
             yard.IsNestUpgraded = state.nestUpgraded;
             yard.CompletedTrips = state.trips;
             yard.HasBottleCap = state.trips > 0;
@@ -232,7 +240,7 @@ namespace DumpsterDynasty
             if (seconds >= ScavengeRemaining)
             {
                 TripCompletedWhileAway = true;
-                Traveler.Position = GateRoute[0];
+                Traveler.Position = Home(travelSlot);
                 SettleTrip();
                 LastTripWasAway = true;
                 ReturnTripScrap = AddCapped(ReturnTripScrap, LastTripScrap);
@@ -243,15 +251,17 @@ namespace DumpsterDynasty
             {
                 ScavengeRemaining -= (float)seconds;
                 ScavengeStage = TripStage.Scavenging;
-                routeIndex = GateRoute.Length - 1;
+                routeIndex = GateCrossing;
                 departureGateCloseRemaining = 0;
-                Traveler.Position = GateRoute[routeIndex];
+                Traveler.Position = CourtyardNavigation.GateExit;
             }
         }
 
         public int SnacksTaken { get; private set; }
         public int StashPlot { get; private set; } = -1;
-        public enum PlacementMode { None, BuildStash, MoveStash, BuildSort }
+        public bool StashFlipped { get; private set; }
+        public bool SortFlipped { get; private set; }
+        public enum PlacementMode { None, BuildStash, MoveStash, BuildSort, MoveSort }
         public PlacementMode Placement { get; private set; }
         public bool IsPlacing => Placement != PlacementMode.None;
         public int SortPlot { get; private set; } = -1;
@@ -290,13 +300,15 @@ namespace DumpsterDynasty
             internal float Age;
             internal int CookiePlot;
             internal bool PreferSort;
+            internal CourtyardNavigation WalkLayout;
+            internal Vector2 WalkTarget, NextCorner;
         }
         public enum Activity { Roam, WalkToStash, PickUpCookie, CarryCookie, EatCookie, WalkToSort, Sort, WalkToNest, Rest }
 
         private readonly Raccoon[] crew =
         {
             new Raccoon { Position = new Vector2(112, 420) },
-            new Raccoon { Position = NestSpots[1], Activity = Activity.Rest },
+            new Raccoon { Position = NestSpot(1), Activity = Activity.Rest },
             null
         };
         public Raccoon ResidentAt(int slot) => crew[slot];
@@ -320,17 +332,10 @@ namespace DumpsterDynasty
 
         public static Vector2 PlotCenter(int index, CourtyardGrid.Building building = CourtyardGrid.Building.Stash) =>
             CourtyardGrid.WorldFootprint(index, building).center;
-        public static Vector2 NestSpot(int index) => NestSpots[index];
-        public static Vector2 CookiePickup(int plot) => PlotCenter(plot) + new Vector2(0, 46);
-        public static Vector2 CookieSeat(int plot)
-        {
-            Vector2 center = PlotCenter(plot);
-            return new Vector2(center.x + (center.x > 210 ? -36 : 36), Mathf.Max(414f, center.y + 77));
-        }
-
-        public static Vector2 SortApproach(int plot) =>
-            // Stand beside the projected bench, beyond its right footprint edge.
-            PlotCenter(plot, CourtyardGrid.Building.Sort) + new Vector2(37, 4);
+        public static Vector2 NestSpot(int index) => CourtyardNavigation.NestMat(index);
+        public static Vector2 CookiePickup(int plot) => CourtyardNavigation.CookiePickup(plot);
+        public static Vector2 CookieSeat(int plot) => CourtyardNavigation.CookieSeat(plot);
+        public static Vector2 SortApproach(int plot) => CourtyardNavigation.SortApproach(plot);
 
         public bool BeginPlacement()
         {
@@ -346,6 +351,13 @@ namespace DumpsterDynasty
             return true;
         }
 
+        public bool BeginMoveSort()
+        {
+            if (IsPlacing || SortPlot < 0) return false;
+            Placement = PlacementMode.MoveSort;
+            return true;
+        }
+
         public bool BeginBuildSort()
         {
             if (IsPlacing || !CanBuildSort) return false;
@@ -355,18 +367,35 @@ namespace DumpsterDynasty
 
         public void CancelPlacement() => Placement = PlacementMode.None;
 
-        public enum PlacementCheck { NotPlacing, Outside, Unchanged, TooClose, Valid }
+        public enum PlacementCheck { NotPlacing, Outside, Unchanged, TooClose, BlocksAccess, Valid }
 
         public PlacementCheck CheckPlacement(int plot)
         {
             if (!IsPlacing) return PlacementCheck.NotPlacing;
-            bool isSort = Placement == PlacementMode.BuildSort;
+            bool isSort = Placement == PlacementMode.BuildSort || Placement == PlacementMode.MoveSort;
             var building = isSort ? CourtyardGrid.Building.Sort : CourtyardGrid.Building.Stash;
             if (!CourtyardGrid.Fits(plot, building)) return PlacementCheck.Outside;
-            if (Placement == PlacementMode.MoveStash && plot == StashPlot) return PlacementCheck.Unchanged;
-            return CourtyardGrid.HasClearance(plot, building,
-                isSort ? StashPlot : SortPlot, isSort ? CourtyardGrid.Building.Stash : CourtyardGrid.Building.Sort)
-                ? PlacementCheck.Valid : PlacementCheck.TooClose;
+            if (Placement == PlacementMode.MoveStash && plot == StashPlot ||
+                Placement == PlacementMode.MoveSort && plot == SortPlot) return PlacementCheck.Unchanged;
+            if (!CourtyardGrid.HasClearance(plot, building,
+                isSort ? StashPlot : SortPlot, isSort ? CourtyardGrid.Building.Stash : CourtyardGrid.Building.Sort))
+                return PlacementCheck.TooClose;
+            int stash = isSort ? StashPlot : plot, sort = isSort ? plot : SortPlot;
+            var nav = Layout(stash, sort);
+            for (int i = 0; i < CrewCount; i++)
+            {
+                var r = crew[i];
+                if (i != travelSlot || r.Position.y >= CourtyardNavigation.GateMouth.y)
+                    if (!nav.Accessible(r.Position)) return PlacementCheck.BlocksAccess;
+                if (r.HasCookie && !nav.Accessible(CookieSeat(r.CookiePlot))) return PlacementCheck.BlocksAccess;
+            }
+            for (int i = 0; i < 3; i++)
+                if (!nav.Accessible(NestSpot(i)) || !nav.Accessible(Home(i))) return PlacementCheck.BlocksAccess;
+            if (!nav.Accessible(new Vector2(112, 420)) || !nav.Accessible(new Vector2(204, 451)))
+                return PlacementCheck.BlocksAccess;
+            if (stash >= 0 && (!nav.Accessible(CookiePickup(stash)) || !nav.Accessible(CookieSeat(stash))) ||
+                sort >= 0 && !nav.Accessible(SortApproach(sort))) return PlacementCheck.BlocksAccess;
+            return PlacementCheck.Valid;
         }
 
         public bool CanTargetPlot(int plot) => CheckPlacement(plot) == PlacementCheck.Valid;
@@ -410,9 +439,18 @@ namespace DumpsterDynasty
 
         public bool TryTargetPlot(int plot)
         {
-            if (Placement != PlacementMode.BuildSort) return TryPlaceStash(plot);
-            if (!CanTargetPlot(plot) || !CanBuildSort) return false;
-            Scrap -= SortCost;
+            if (Placement != PlacementMode.BuildSort && Placement != PlacementMode.MoveSort) return TryPlaceStash(plot);
+            if (!CanTargetPlot(plot)) return false;
+            if (Placement == PlacementMode.BuildSort)
+            {
+                if (!CanBuildSort) return false;
+                Scrap -= SortCost;
+            }
+            else if (SortVisitor is Raccoon visitor)
+            {
+                // Resume at the moved station; never sort at its old tabletop.
+                SetActivity(visitor, Activity.WalkToSort);
+            }
             SortPlot = plot;
             ProgressRevision++;
             CancelPlacement();
@@ -432,27 +470,28 @@ namespace DumpsterDynasty
             return true;
         }
 
-        internal bool TryLandResident(Vector2 ground)
+        internal bool CanLandResident(Vector2 ground)
         {
             if (interactionSlot < 0) return false;
 
-            // Keep manual landings in the open approach strip, outside the nest, gate
-            // and building interiors. Autonomous routing can resume from this lane.
-            // A stationary release may also return to the free ground just vacated.
-            bool originalFooting = (ground - crew[interactionSlot].Position).sqrMagnitude < 1f;
-            if (!originalFooting && !new Rect(58, CourtyardGrid.ApproachLaneY + 8, 244, 30).Contains(ground))
-                return false;
-            if (StashPlot >= 0 && CourtyardGrid.WorldFootprint(StashPlot, CourtyardGrid.Building.Stash).Contains(ground) ||
-                SortPlot >= 0 && CourtyardGrid.WorldFootprint(SortPlot, CourtyardGrid.Building.Sort).Contains(ground))
-                return false;
+            Vector2 projected = CourtyardProjection.ToScreen(ground);
+            if (!Navigation.OpenFloor(ground) || ground.y < CourtyardGrid.Origin.y ||
+                projected.x < 21 || projected.x > 339 || !Navigation.Accessible(ground)) return false;
             for (int slot = 0; slot < CrewCount; slot++)
             {
-                if (slot != interactionSlot && (ground - crew[slot].Position).sqrMagnitude < 24 * 24)
+                if (slot != interactionSlot && (slot != travelSlot || ShowTraveler) && (ground - crew[slot].Position).sqrMagnitude < 24 * 24)
                     return false;
             }
 
+            return true;
+        }
+
+        internal bool TryLandResident(Vector2 ground)
+        {
+            if (!CanLandResident(ground)) return false;
             Raccoon resident = crew[interactionSlot];
             resident.Position = resident.PreviousStep = ground;
+            resident.WalkLayout = null;
             SetActivity(resident, Activity.Roam);
             return true;
         }
@@ -477,8 +516,12 @@ namespace DumpsterDynasty
             switch (ScavengeStage)
             {
                 case TripStage.Departing:
-                    if (!WalkTripWaypoint(step)) return;
-                    if (routeIndex < GateRoute.Length - 1) routeIndex++;
+                    if (routeIndex == GateApproach)
+                    {
+                        if (!Walk(Traveler, CourtyardNavigation.GateMouth, TripWalkSpeed, step)) return;
+                    }
+                    else if (!CrossGate(CourtyardNavigation.GateExit, step)) return;
+                    if (routeIndex < GateCrossing) routeIndex++;
                     else
                     {
                         departureGateCloseRemaining = GateSwingSeconds;
@@ -499,9 +542,11 @@ namespace DumpsterDynasty
                         return;
                     }
                     // The departing resident ended on the last waypoint (outside the yard).
-                    Vector2 target = GateRoute[routeIndex - 1];
-                    Traveler.Position = Vector2.MoveTowards(Traveler.Position, target, TripWalkSpeed * step);
-                    if (Traveler.Position != target) return;
+                    if (routeIndex == GateCrossing)
+                    {
+                        if (!CrossGate(CourtyardNavigation.GateMouth, step)) return;
+                    }
+                    else if (!Walk(Traveler, Home(travelSlot), TripWalkSpeed, step)) return;
                     routeIndex--;
                     if (routeIndex > 0) return;
                     SettleTrip();
@@ -529,9 +574,8 @@ namespace DumpsterDynasty
             ProgressRevision++;
         }
 
-        private bool WalkTripWaypoint(float step)
+        private bool CrossGate(Vector2 target, float step)
         {
-            Vector2 target = GateRoute[routeIndex];
             Traveler.Position = Vector2.MoveTowards(Traveler.Position, target, TripWalkSpeed * step);
             return Traveler.Position == target;
         }
@@ -543,10 +587,9 @@ namespace DumpsterDynasty
             switch (raccoon.Activity)
             {
                 case Activity.Roam:
-                    Vector2 center = i == 0 ? new Vector2(106, 424) :
-                        i == 1 ? new Vector2(249, 442) : new Vector2(190, 456);
-                    Vector2 roam = center + new Vector2(Mathf.Cos(raccoon.Age * 1.1f) * 29, Mathf.Sin(raccoon.Age * 1.3f) * 17);
-                    raccoon.Position = Vector2.MoveTowards(raccoon.Position, roam, 31 * delta);
+                    Vector2 roam = Home(i) + new Vector2(Mathf.Cos(raccoon.Age * 1.1f) * 29, Mathf.Sin(raccoon.Age * 1.3f) * 17);
+                    if (roam.x <= 204) roam.y = Mathf.Min(roam.y, 444);
+                    Walk(raccoon, roam, 31, delta);
                     if (raccoon.Age > 6)
                     {
                         bool snack = StashPlot >= 0 && SnackVisitor == null;
@@ -560,7 +603,7 @@ namespace DumpsterDynasty
                     }
                     break;
                 case Activity.WalkToStash:
-                    if (WalkViaYardLane(raccoon, CookiePickup(StashPlot), 52, delta))
+                    if (Walk(raccoon, CookiePickup(StashPlot), 52, delta))
                     {
                         raccoon.CookiePlot = StashPlot;
                         SetActivity(raccoon, Activity.PickUpCookie);
@@ -570,7 +613,7 @@ namespace DumpsterDynasty
                     if (raccoon.Age >= 0.55f) SetActivity(raccoon, Activity.CarryCookie);
                     break;
                 case Activity.CarryCookie:
-                    if (WalkViaYardLane(raccoon, CookieSeat(raccoon.CookiePlot), 47, delta))
+                    if (Walk(raccoon, CookieSeat(raccoon.CookiePlot), 47, delta))
                         SetActivity(raccoon, Activity.EatCookie);
                     break;
                 case Activity.EatCookie:
@@ -582,7 +625,7 @@ namespace DumpsterDynasty
                     }
                     break;
                 case Activity.WalkToSort:
-                    if (WalkViaYardLane(raccoon, SortApproach(SortPlot), 47, delta))
+                    if (Walk(raccoon, SortApproach(SortPlot), 47, delta))
                         SetActivity(raccoon, Activity.Sort);
                     break;
                 case Activity.Sort:
@@ -594,7 +637,7 @@ namespace DumpsterDynasty
                     }
                     break;
                 case Activity.WalkToNest:
-                    if (WalkViaYardLane(raccoon, NestSpot(i), 45, delta))
+                    if (Walk(raccoon, NestSpot(i), 45, delta))
                         SetActivity(raccoon, Activity.Rest);
                     break;
                 case Activity.Rest:
@@ -603,20 +646,17 @@ namespace DumpsterDynasty
             }
         }
 
-        private static bool WalkViaYardLane(Raccoon raccoon, Vector2 target, float speed, float delta)
+        private bool Walk(Raccoon raccoon, Vector2 target, float speed, float delta)
         {
-            Vector2 current = raccoon.Position;
-            // Cross the yard below all movable footprints, then walk up to the interaction spot.
-            // Align even when the furnishing moves while a raccoon is on its way.
-            if (current.x != target.x)
+            var nav = Navigation;
+            if (raccoon.WalkLayout != nav || raccoon.WalkTarget != target ||
+                raccoon.Position == raccoon.NextCorner || !nav.Clear(raccoon.Position, raccoon.NextCorner))
             {
-                Vector2 waypoint = current.y < CourtyardGrid.ApproachLaneY
-                    ? new Vector2(current.x, CourtyardGrid.ApproachLaneY)
-                    : new Vector2(target.x, current.y);
-                raccoon.Position = Vector2.MoveTowards(current, waypoint, speed * delta);
-                return raccoon.Position == target;
+                nav.Route(raccoon.Position, target, out raccoon.NextCorner);
+                raccoon.WalkTarget = target;
+                raccoon.WalkLayout = nav;
             }
-            raccoon.Position = Vector2.MoveTowards(current, target, speed * delta);
+            raccoon.Position = Vector2.MoveTowards(raccoon.Position, raccoon.NextCorner, speed * delta);
             return raccoon.Position == target;
         }
 

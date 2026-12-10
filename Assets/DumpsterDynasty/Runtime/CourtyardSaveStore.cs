@@ -14,6 +14,7 @@ namespace DumpsterDynasty
         public int food;
         public int stashPlot = -1;
         public int sortPlot = -1;
+        public bool stashFlipped, sortFlipped; // Optional v2 appearance; old saves retain the original facing.
         public bool nestUpgraded;
         public bool recruited;
         public int trips;

@@ -8,7 +8,7 @@ namespace DumpsterDynasty
 
         private const int MousePointer = -1;
         private const float HoldSeconds = .35f;
-        private const float TapSlop = 8f;
+        private const float TapSlop = 14f;
         private const float TapPoseSeconds = .45f;
         private const float DropFrameSeconds = .24f;
         private const float LiftPixels = 12f;
@@ -19,7 +19,7 @@ namespace DumpsterDynasty
         private int residentPointer;
         private int tapFrame = -1;
         private bool residentFacesLeft, ignoreMouseUntilUp;
-        private float residentGestureStart;
+        private float residentGestureStart, blockedDropUntil;
         private Vector2 residentPress, residentGroundOffset, residentGround;
 
         private void UpdateResidentPointer()
@@ -61,16 +61,19 @@ namespace DumpsterDynasty
         }
 
         private bool ResidentGestureInterrupted(int touchCount) =>
-            buildOpen || collectionOpen || Model.IsPlacing || touchCount > 1;
+            buildOpen || collectionOpen || Model.IsPlacing || selectedBuilding != BuildingSelection.None || buildingPointerActive || touchCount > 1;
 
-        private static Vector2 ScreenToResidentCanvas(Vector2 point)
+        private static Vector2 ScreenToResidentCanvas(Vector2 point) =>
+            ResidentCanvasPoint(point, new Vector2(Screen.width, Screen.height), Screen.safeArea);
+
+        public static Vector2 ResidentCanvasPoint(Vector2 point, Vector2 screen, Rect safeArea)
         {
-            CanvasViewport(new Vector2(Screen.width, Screen.height), Screen.safeArea, out float scale, out Vector2 offset);
-            return (new Vector2(point.x, Screen.height - point.y) - offset) / Mathf.Max(.001f, scale);
+            CanvasViewport(screen, safeArea, out float scale, out Vector2 offset);
+            return (new Vector2(point.x, screen.y - point.y) - offset) / Mathf.Max(.001f, scale);
         }
 
         private bool ResidentInputBlocked(Vector2 point) =>
-            !new Rect(0, 0, 360, 558).Contains(point) ||
+            !new Rect(0, 0, 360, 499).Contains(point) ||
             ((Model.HasReturnSummary || recoveredBackup || saveIssue) && new Rect(14, 131, 332, 33).Contains(point));
 
         // Match DrawCrew depth, including the later slot drawn on top at equal depth.
@@ -99,8 +102,9 @@ namespace DumpsterDynasty
                 if (residentGesture != ResidentGesture.None || ResidentInputBlocked(point)) return;
                 int slot = ResidentAtPointer(point);
                 if (slot < 0 || slot >= interactionPoses.Length || interactionPoses[slot] == null ||
-                    !Model.CanInteractWithResident(slot)) return;
+                    !Model.TryBeginResidentInteraction(slot)) return;
 
+                blockedDropUntil = 0f;
                 gestureSlot = slot;
                 residentPointer = id;
                 residentPress = point;
@@ -119,8 +123,7 @@ namespace DumpsterDynasty
 
             if (residentGesture == ResidentGesture.Pressed)
             {
-                if ((point - residentPress).sqrMagnitude > TapSlop * TapSlop || ResidentInputBlocked(point) ||
-                    !Model.CanInteractWithResident(gestureSlot))
+                if ((point - residentPress).sqrMagnitude > TapSlop * TapSlop || ResidentInputBlocked(point))
                 {
                     CancelResidentGesture();
                     return;
@@ -128,17 +131,6 @@ namespace DumpsterDynasty
 
                 float elapsed = now - residentGestureStart;
                 if (phase != TouchPhase.Ended && elapsed < HoldSeconds) return;
-                if (phase == TouchPhase.Ended && elapsed >= HoldSeconds)
-                {
-                    CancelResidentGesture();
-                    return;
-                }
-                if (!Model.TryBeginResidentInteraction(gestureSlot))
-                {
-                    CancelResidentGesture();
-                    return;
-                }
-
                 residentFacesLeft = projectedFacesLeft[gestureSlot];
                 residentGestureStart = now;
                 if (phase == TouchPhase.Ended)
@@ -165,6 +157,7 @@ namespace DumpsterDynasty
             if (ResidentInputBlocked(point) || !Model.TryLandResident(CourtyardProjection.ToWorld(residentGround)))
             {
                 CancelResidentGesture();
+                if (!ResidentInputBlocked(point)) blockedDropUntil = now + 1.2f;
                 return;
             }
             residentGesture = ResidentGesture.Drop;
@@ -173,13 +166,14 @@ namespace DumpsterDynasty
 
         private void OnApplicationFocus(bool focused)
         {
-            if (!focused) CancelResidentGesture();
+            if (!focused) { CancelResidentGesture(); CancelPlacementPointer(); CancelBuildingPointer(); }
         }
 
-        private void OnDisable() => CancelResidentGesture();
+        private void OnDisable() { CancelResidentGesture(); CancelPlacementPointer(); CancelBuildingPointer(); }
 
         private void CancelResidentGesture()
         {
+            blockedDropUntil = 0f;
             Model?.EndResidentInteraction();
             residentGesture = ResidentGesture.None;
             gestureSlot = -1;
@@ -197,8 +191,17 @@ namespace DumpsterDynasty
         private void DrawHeldResident()
         {
             DrawProjected(7, residentGround - new Vector2(0, 1));
+            if (!Model.CanLandResident(CourtyardProjection.ToWorld(residentGround)))
+                DrawBlockedLanding();
             int frame = ResidentFrame(Time.unscaledTime);
             DrawInteractionFrame(residentGround - new Vector2(0, LiftPixels), frame);
+        }
+
+        private void DrawBlockedLanding()
+        {
+            var label = new Rect(residentGround.x - 8, residentGround.y - 6, 16, 16);
+            Box(label.x, label.y, label.width, label.height, GridInvalidInk);
+            GUI.Label(label, "×", lightCentered);
         }
 
         private int ResidentFrame(float now)

@@ -38,6 +38,11 @@ namespace DumpsterDynasty.Editor
                         VerifyPresetTable();
                         VerifyCollectionBadge();
                         VerifyGateChoreography();
+                        VerifyGateDistance(-1);
+                        VerifyGateDistance(2);
+                        VerifyPlacementAccess();
+                        VerifyWorkRoutes(false);
+                        VerifyWorkRoutes(true);
                         VerifyWalkPresentation();
                         VerifyResidentConstruction();
                         VerifyAttachments();
@@ -122,10 +127,10 @@ namespace DumpsterDynasty.Editor
                 }
                 count++;
             }
-            Require(count == 21, "Projection changed the established placement capacity.");
+            Require(count > 27, "Ground coverage did not expand beyond the legacy strip.");
             Require(!CourtyardProjection.TryPickAnchor(new Vector2(180, 590), CourtyardGrid.Building.Stash, out _),
                 "HUD tap leaked into the placement grid.");
-            Require(!CourtyardProjection.TryPickAnchor(CourtyardProjection.TileToScreen(new Vector2(8, 4)),
+            Require(!CourtyardProjection.TryPickAnchor(CourtyardProjection.TileToScreen(new Vector2(20, 16)),
                 CourtyardGrid.Building.Stash, out _), "Off-grid footprint was accepted.");
             var model = new CourtyardModel(() => 0f);
             model.BeginPlacement(); model.TryTargetPlot(Left);
@@ -142,15 +147,15 @@ namespace DumpsterDynasty.Editor
             Require(!held && Vector2.Distance(end, next) < .001f, "Projected sorting cycle jumps between trays.");
             Require(CourtyardProjection.Direction(Vector2.right).x > 0 && CourtyardProjection.Direction(Vector2.up).x < 0,
                 "Walking on the second ground axis must face the opposite screen direction.");
-            Debug.Log("RR_PROJECTION_PASS 21 anchors, footprint corners, HUD/outside rejection, unchanged saves, tabletop registration and facing");
+            Debug.Log("RR_PROJECTION_PASS expanded anchors, footprint corners, HUD/outside rejection, unchanged saves, tabletop registration and facing");
         }
 
         private static void VerifyFullBleedViewport()
         {
             Vector2[] screens = { new Vector2(360,640), new Vector2(360,840),
-                new Vector2(1080,2424), new Vector2(768,1024) };
+                new Vector2(1080,2424), new Vector2(768,1024), new Vector2(375,812) };
             Rect[] safeAreas = { new Rect(0,0,360,640), new Rect(0,24,360,780),
-                new Rect(0,0,1080,2282), new Rect(0,20,768,984) };
+                new Rect(0,0,1080,2282), new Rect(0,20,768,984), new Rect(0,34,375,728) };
             for(int i=0;i<screens.Length;i++)
             {
                 Rect viewport = CourtyardView.CanvasViewport(screens[i], safeAreas[i], out float scale, out Vector2 offset);
@@ -165,12 +170,13 @@ namespace DumpsterDynasty.Editor
                 {
                     if(!CourtyardGrid.Fits(anchor,CourtyardGrid.Building.Stash))continue;
                     Vector2 canvas = CourtyardProjection.ToScreen(CourtyardModel.PlotCenter(anchor));
+                    Require(canvas.y < 499 && canvas.x > 0 && canvas.x < 360, "Placement target obscured by tray or edge.");
                     Vector2 physical = canvas * scale + offset;
                     Require(CourtyardProjection.TryPickAnchor((physical-offset)/scale,CourtyardGrid.Building.Stash,out int picked) && picked==anchor,
                         "Full-bleed view changed a safe-area placement hit target.");
                 }
             }
-            Debug.Log("RR_FULL_BLEED_PASS four portrait/safe-area layouts cover all edges; 84 physical placement taps preserve anchors");
+            Debug.Log("RR_FULL_BLEED_PASS five portrait/safe-area layouts cover all edges; all physical placement mappings preserve anchors");
         }
 
         [InitializeOnLoadMethod]
@@ -350,10 +356,12 @@ namespace DumpsterDynasty.Editor
             {
                 if (!CourtyardGrid.Fits(plot, CourtyardGrid.Building.Stash)) continue;
                 var model = new CourtyardModel();
-                Require(model.BeginPlacement() && model.TryPlaceStash(plot) &&
-                    model.ResidentAt(0).Activity == CourtyardModel.Activity.WalkToStash, "Resident did not respond to the first build.");
+                Require(model.BeginPlacement(), "Placement did not begin.");
+                if (!model.CanTargetPlot(plot)) continue;
+                Require(model.TryPlaceStash(plot) && model.ResidentAt(0).Activity == CourtyardModel.Activity.WalkToStash,
+                    "Resident did not respond to the first build.");
                 bool pickedUp = false, carried = false, ate = false;
-                for (int i = 0; i < 300 && model.SnacksTaken == 0; i++)
+                for (int i = 0; i < 600 && model.SnacksTaken == 0; i++)
                 {
                     model.Tick(.1f);
                     var resident = model.ResidentAt(0);
@@ -376,7 +384,7 @@ namespace DumpsterDynasty.Editor
                 }
                 Require(pickedUp && carried && ate && model.SnacksTaken == 1 && !model.ResidentAt(0).HasCookie,
                     "Snack must count once, after the seated bite.");
-                for (int i = 0; i < 120 && model.ResidentAt(0).Activity != CourtyardModel.Activity.Rest; i++) model.Tick(.1f);
+                for (int i = 0; i < 400 && model.ResidentAt(0).Activity != CourtyardModel.Activity.Rest; i++) model.Tick(.1f);
                 Require(model.ResidentAt(0).Activity == CourtyardModel.Activity.Rest && model.ResidentAt(0).Position == CourtyardModel.NestSpot(0),
                     "Resident did not reach its own nesting spot.");
             }
@@ -406,8 +414,9 @@ namespace DumpsterDynasty.Editor
                 if (!CourtyardGrid.Fits(plot, CourtyardGrid.Building.Sort)) continue;
                 Vector2 center = CourtyardModel.PlotCenter(plot, CourtyardGrid.Building.Sort);
                 Vector2 worldStance = CourtyardModel.SortApproach(plot);
+                if (!CourtyardNavigation.OnGround(worldStance)) continue;
                 Vector2 stance = CourtyardProjection.ToScreen(worldStance) / CourtyardProjection.ActorScale;
-                Require(worldStance.x > center.x + 32 && worldStance.x < 330f && worldStance.y > center.y,
+                Require(worldStance.x > center.x + 32 && CourtyardNavigation.Ground.Contains(worldStance) && worldStance.y > center.y,
                     "The side-on sorting stance blocks the approach lane.");
                 for (int sorted = 0; sorted < 2; sorted++)
                 {
@@ -510,8 +519,8 @@ namespace DumpsterDynasty.Editor
                         CourtyardGrid.HasClearance(anchor, stash, other, sort);
                 Require(roomForSort, "A valid first placement blocks all later Sort Station choices.");
             }
-            Require(pointCount == 21 && !CourtyardGrid.Fits(CourtyardGrid.Anchor(7, 0), stash) &&
-                !CourtyardGrid.Fits(CourtyardGrid.Anchor(0, 3), stash), "Grid count or border fits were wrong.");
+            Require(pointCount > 27 && !CourtyardGrid.Fits(CourtyardGrid.Anchor(-2, -1), stash) &&
+                !CourtyardGrid.Fits(CourtyardGrid.Anchor(17, 15), stash), "Ground count or boundary fits were wrong.");
             Require(!CourtyardGrid.HasClearance(Left, stash, Left + 1, sort) &&
                 !CourtyardGrid.HasClearance(Left, stash, Left + 2, sort) &&
                 CourtyardGrid.HasClearance(Left, stash, Middle, sort), "One-cell buffer was not enforced.");
@@ -613,7 +622,7 @@ namespace DumpsterDynasty.Editor
                 "Roaming or stillness gave the wrong presentation state.");
             Require(yard.TryStartScavenge(), "Unable to dispatch walker from the courtyard.");
             var traveler = yard.Traveler;
-            bool outward = false, inward = false, west = false, east = false, waited = false;
+            bool outward = false, inward = false, directionChecked = false, waited = false;
             for (int i = 0; i < 1200 && yard.ScavengeStage != CourtyardModel.TripStage.None; i++)
             {
                 yard.Tick(.02f);
@@ -623,13 +632,17 @@ namespace DumpsterDynasty.Editor
                     Require(speed < 91, "Walk presentation changed the gate speed.");
                     outward |= yard.ScavengeStage == CourtyardModel.TripStage.Departing;
                     inward |= yard.ScavengeStage == CourtyardModel.TripStage.Returning;
-                    west |= traveler.FacesLeft && traveler.WalkVelocity.x < -80;
-                    east |= !traveler.FacesLeft && traveler.WalkVelocity.x > 80;
+                    Vector2 velocity = traveler.WalkVelocity;
+                    if (Mathf.Abs(velocity.x) > Mathf.Abs(velocity.y) * .35f)
+                    {
+                        Require(traveler.FacesLeft == (velocity.x < 0), "Facing disagrees with the walking direction.");
+                        directionChecked = true;
+                    }
                 }
                 waited |= yard.ScavengeStage == CourtyardModel.TripStage.Returning &&
                     !yard.ShowTraveler && speed == 0 && traveler.WalkAge == 0;
             }
-            Require(outward && inward && west && east && waited && yard.CompletedTrips == 1,
+            Require(outward && inward && directionChecked && waited && yard.CompletedTrips == 1,
                 "Gate presentation missed a crossing, turn, or stationary hold.");
         }
 
@@ -680,7 +693,7 @@ namespace DumpsterDynasty.Editor
                     returnClose |= partial && yard.ShowTraveler;
                 }
                 if (position.x == 180 && position.y != traveler.Position.y &&
-                    position.y <= 265 && yard.ShowTraveler)
+                    Mathf.Min(position.y, traveler.Position.y) < CourtyardNavigation.GateMouth.y && yard.ShowTraveler)
                 {
                     Require(yard.GateOpen, "traveler crossed a partly shut gate.");
                     crossedOut |= previousStage == CourtyardModel.TripStage.Departing;
@@ -692,6 +705,87 @@ namespace DumpsterDynasty.Editor
                 crossedOut && crossedIn, "A gate animation phase was skipped.");
             Require(yard.GateOpening == 0 && yard.ShowTraveler && yard.CompletedTrips == 1 &&
                 yard.Scrap == 4 && yard.Food == 1, "Gate sequence changed first-haul settlement.");
+        }
+
+        private static void VerifyGateDistance(int stash)
+        {
+            const long now = 639000000000000000;
+            var state = new CourtyardSnapshot { version = 2, savedUtcTicks = now, trips = 1,
+                stashPlot = stash, sortPlot = -1 };
+            var yard = CourtyardModel.Restore(state, now);
+            Require(yard.TryStartScavenge() && yard.TravelSlot == 0, "Expected roaming green to depart.");
+            var traveler = yard.Traveler;
+            Vector2 start = traveler.Position, mouth = CourtyardNavigation.GateMouth;
+            Vector2 home = new Vector2(106, 424);
+            float outward = 0, inward = 0;
+            for (int i = 0; i < 1500 && yard.TravelSlot >= 0; i++)
+            {
+                var phase = yard.ScavengeStage;
+                Vector2 a = traveler.Position;
+                yard.Tick(.02f);
+                Vector2 b = traveler.Position;
+                if (a.y < mouth.y || b.y < mouth.y) continue;
+                Require(yard.Navigation.Clear(a,b), "Gate step entered a solid.");
+                if (phase == CourtyardModel.TripStage.Departing) outward += Vector2.Distance(a,b);
+                if (phase == CourtyardModel.TripStage.Returning) inward += Vector2.Distance(a,b);
+            }
+            // Plot 2 plus the four-unit body margin spans (112,270)..(184,342).
+            // Compare the two possible taut paths around this single rectangle.
+            Vector2 left = new Vector2(112,270);
+            Vector2 nearRight = new Vector2(184,342), farRight = new Vector2(184,270);
+            float Expected(Vector2 point) => stash < 0 ? Vector2.Distance(point,mouth) :
+                Mathf.Min(Vector2.Distance(point,left) + Vector2.Distance(left,mouth),
+                    Vector2.Distance(point,nearRight) + 72 + Vector2.Distance(farRight,mouth));
+            Require(yard.TravelSlot == -1 && Vector2.Distance(traveler.Position,home) < .01f &&
+                Mathf.Abs(outward - Expected(start)) < .05f && Mathf.Abs(inward - Expected(home)) < .05f,
+                $"Gate length mismatch at plot {stash}: {outward}/{Expected(start)}, {inward}/{Expected(home)}.");
+            Debug.Log($"RR_GATE_DISTANCE_PASS stash={stash} depart={outward:F3} return={inward:F3}");
+        }
+
+        private static void VerifyWorkRoutes(bool upgraded)
+        {
+            const long now = 639000000000000000;
+            var state = new CourtyardSnapshot { version = 2, savedUtcTicks = now, stashPlot = 8,
+                sortPlot = upgraded ? 11 : -1, nestUpgraded = upgraded, recruited = upgraded, trips = upgraded ? 1 : 0 };
+            var yard = CourtyardModel.Restore(state, now);
+            var previous = new Vector2[yard.CrewCount];
+            var rested = new bool[yard.CrewCount];
+            for (int tick = 0; tick < 2400; tick++)
+            {
+                for (int i = 0; i < previous.Length; i++) previous[i] = yard.ResidentAt(i).Position;
+                yard.Tick(.05f);
+                for (int i = 0; i < previous.Length; i++)
+                {
+                    var r = yard.ResidentAt(i);
+                    Require(yard.Navigation.Clear(previous[i], r.Position), "Work or Nest route crossed a solid.");
+                    rested[i] |= r.Activity == CourtyardModel.Activity.Rest && r.Position == CourtyardModel.NestSpot(i);
+                }
+            }
+            Require(Array.TrueForAll(rested, r => r) && yard.SnacksTaken > 0 && (!upgraded || yard.ItemsSorted > 0),
+                "Enabled mats or work contacts could not be reached.");
+        }
+
+        private static void VerifyPlacementAccess()
+        {
+            var yard = new CourtyardModel();
+            Require(yard.BeginPlacement() && yard.TryPlaceStash(Middle), "Could not set up relocation.");
+            for (int i = 0; i < 600 && yard.SnackVisitor?.Activity != CourtyardModel.Activity.PickUpCookie; i++)
+                yard.Tick(.05f);
+            Require(yard.SnackVisitor?.Activity == CourtyardModel.Activity.PickUpCookie && yard.BeginMoveStash(),
+                "Did not reach occupied contact.");
+            int cover = CourtyardGrid.Anchor(3,2);
+            int scrap = yard.Scrap;
+            Require(yard.CheckPlacement(cover) == CourtyardModel.PlacementCheck.BlocksAccess &&
+                !yard.TryTargetPlot(cover) && yard.StashPlot == Middle && yard.Scrap == scrap,
+                "Relocation preview and commit failed to protect occupied feet.");
+            int extension = CourtyardGrid.Anchor(8,1);
+            Require(yard.CanTargetPlot(extension) && yard.TryTargetPlot(extension), "Clear extension rejected.");
+            var save = yard.Capture(DateTime.UtcNow.Ticks);
+            var restored = CourtyardModel.Restore(save,save.savedUtcTicks);
+            Require(restored.StashPlot == extension && CourtyardGrid.Cells(extension,CourtyardGrid.Building.Stash).x == 8,
+                "Extension anchor did not survive reload.");
+            for (int id = 0; id < 32; id++)
+                Require(CourtyardGrid.Anchor(id % 8,id / 8) == id, "Original plot ID moved.");
         }
 
         private static void VerifySharedResidentActions()
