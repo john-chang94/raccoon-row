@@ -7,7 +7,8 @@ namespace DumpsterDynasty
     // Art-space transforms use the unmirrored host cell, including its transparent padding.
     public sealed class CourtyardAttachments
     {
-        [Serializable] private sealed class Catalog { public int version; public Mount[] mounts; public Part[] parts; }
+        [Serializable] private sealed class Catalog { public int version; public Mount[] mounts; public Part[] parts; public string[] outfitPoses; public OutfitLayer[] outfitLayers; }
+        [Serializable] private sealed class OutfitLayer { public string texture, wearable; }
         [Serializable] private sealed class Mount { public string id; public Pose[] poses; }
         [Serializable] private sealed class Pose { public string pose; public float x, y, angle; public bool hidden; }
         [Serializable] private sealed class Part
@@ -31,6 +32,8 @@ namespace DumpsterDynasty
             public Texture2D texture;
         }
 
+        private OutfitLayer[] outfitLayers;
+        private readonly Dictionary<string, int> outfitFrames = new();
         private readonly Dictionary<string, Dictionary<string, Pose>> mounts = new();
         private readonly Dictionary<string, Part> parts = new();
         private readonly Dictionary<string, Texture2D> textures = new();
@@ -52,6 +55,13 @@ namespace DumpsterDynasty
                 layers.parts.Add(part.id, part);
                 if (!layers.textures.ContainsKey(part.texture))
                     layers.textures.Add(part.texture, Resources.Load<Texture2D>(part.texture));
+            }
+            if (data.outfitPoses != null && data.outfitLayers != null)
+            {
+                layers.outfitLayers = data.outfitLayers;
+                for (int i = 0; i < data.outfitPoses.Length; i++) layers.outfitFrames.Add(data.outfitPoses[i], i);
+                foreach (var layer in data.outfitLayers)
+                    layers.textures[layer.texture] = Resources.Load<Texture2D>(layer.texture);
             }
             return layers;
         }
@@ -80,6 +90,23 @@ namespace DumpsterDynasty
             if (visible && !part.inFront) DrawPart(part);
             GUI.DrawTextureWithTexCoords(host, body, uv);
             if (visible && part.inFront) DrawPart(part);
+        }
+
+        // Pose-aligned layers extend the same attachment catalog. A wearable may include
+        // several disconnected shapes (backpack and front straps), removed as one ID.
+        public bool HasOutfitPose(string pose) => outfitFrames.ContainsKey(pose) && outfitLayers != null &&
+            Array.TrueForAll(outfitLayers, layer => textures[layer.texture] != null);
+
+        public void DrawOutfit(Rect host, ResidentOutfit outfit, string pose, bool left, bool portrait = false)
+        {
+            if (!HasOutfitPose(pose)) return;
+            int frame = outfitFrames[pose];
+            float cropX = portrait ? .1125f : 0, cropY = 0, crop = portrait ? .775f : 1;
+            float x = (frame % 4 + cropX) / 4f, y = 1 - (frame / 4 + cropY + crop) / 5f;
+            var uv = new Rect(left ? x + crop / 4f : x, y, (left ? -1 : 1) * crop / 4f, crop / 5f);
+            foreach (var layer in outfitLayers)
+                if (string.IsNullOrEmpty(layer.wearable) || layer.wearable == outfit.neck || layer.wearable == outfit.backpack)
+                    GUI.DrawTextureWithTexCoords(host, textures[layer.texture], uv);
         }
 
         private static void DrawPart(Placement part)

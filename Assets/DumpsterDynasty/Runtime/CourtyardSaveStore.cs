@@ -9,6 +9,9 @@ namespace DumpsterDynasty
     public sealed class CourtyardSnapshot
     {
         public int version;
+        // Absent (0) means legacy appearance; 1 means explicit slots, including intentionally empty strings.
+        public int outfitVersion;
+        public ResidentOutfit[] outfits;
         public long savedUtcTicks;
         public int scrap;
         public int food;
@@ -97,6 +100,8 @@ namespace DumpsterDynasty
                 float.IsNaN(state.tripSeconds) || state.tripSeconds < 0 ||
                 state.tripSeconds > CourtyardModel.ScavengeSeconds)
                 return false;
+            if (state.outfitVersion < 0 || state.outfitVersion > 1 ||
+                (state.outfitVersion == 1 && !CourtyardOutfits.IsValid(state.outfits))) return false;
             if (state.version == 1 &&
                 (state.stashPlot >= CourtyardGrid.LegacyPlotCount || state.sortPlot >= CourtyardGrid.LegacyPlotCount))
                 return false;

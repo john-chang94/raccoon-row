@@ -51,7 +51,7 @@ namespace DumpsterDynasty
 
         private void DrawBuildingActions()
         {
-            Box(BuildingMenuRect.x, BuildingMenuRect.y, BuildingMenuRect.width, BuildingMenuRect.height, Cream);
+            DrawPanel(new Rect(BuildingMenuRect.x, BuildingMenuRect.y, BuildingMenuRect.width, BuildingMenuRect.height));
             if (repainting)
             {
                 GUI.Label(new Rect(25, 541, 160, 25), BuildingName(selectedBuilding), tileTitle);
@@ -79,7 +79,7 @@ namespace DumpsterDynasty
             string name = PlacementBuilding == CourtyardGrid.Building.Sort ? "Sort Station" : "Snack Stash";
             var check = Model.CheckPlacement(selectedAnchor);
             bool valid = PlacementIsValid;
-            Box(14, 504, 332, 49, Cream);
+            DrawPanel(new Rect(14, 504, 332, 49));
             if (repainting)
             {
                 string hint = check == CourtyardModel.PlacementCheck.TooClose ? "Leave one cell between buildings" :
@@ -89,7 +89,7 @@ namespace DumpsterDynasty
                 GUI.Label(new Rect(25, 506, 310, 22), (MovingBuilding ? "Move " : "Place ") + name, tileTitle);
                 GUI.Label(new Rect(25, 529, 310, 18), hint, small);
             }
-            Box(14, 558, 332, 66, Cream);
+            DrawPanel(new Rect(14, 558, 332, 66));
             if (YardButton(new Rect(23, 565, 101, 51), "Cancel")) { CancelBuildingPlacement(); return; }
             if (YardButton(new Rect(131, 565, 206, 51), MovingBuilding ? "Confirm move" : "Place",
                 primary: true, enabled: valid)) ConfirmBuildingPlacement();
@@ -127,9 +127,8 @@ namespace DumpsterDynasty
         private void DrawBuildingSelection()
         {
             if (selectedBuilding == BuildingSelection.None || Model.IsPlacing) return;
-            Rect r = BuildingBounds(selectedBuilding);
-            foreach (float x in new[] { r.xMin, r.xMax - 9 })
-                foreach (float y in new[] { r.yMin, r.yMax - 3 }) Box(x, y, 9, 3, Leaf);
+            Rect occupied = SelectedGroundFootprint();
+            if (occupied.width > 0 && occupied.height > 0) DrawGroundPatch(ref selectedGround, occupied, true);
         }
 
         private bool BuildingInputBlocked(Vector2 point) => Model.IsPlacing || collectionOpen ||

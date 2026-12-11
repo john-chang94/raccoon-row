@@ -10,6 +10,20 @@ namespace DumpsterDynasty
         public const int SortCost = 2;
         public const int RecruitCost = 1;
         public const string RecruitName = "Pip";
+        private ResidentOutfit[] outfits = CourtyardOutfits.LegacyRoster();
+        public ResidentOutfit OutfitAt(int slot) => outfits[slot].Copy();
+        public bool UsesSharedBody(int slot) => outfits[slot].style == CourtyardOutfits.Shared;
+        public bool TrySetOutfit(int slot, string style, string neck, string backpack)
+        {
+            if (slot < 0 || slot >= CrewCount) return false;
+            var candidate = CourtyardOutfits.Copy(outfits);
+            var changed = candidate[slot];
+            changed.style = style; changed.neck = neck; changed.backpack = backpack;
+            if (!CourtyardOutfits.IsValid(candidate)) return false;
+            var previous = outfits[slot];
+            if (previous.style == style && previous.neck == neck && previous.backpack == backpack) return true;
+            outfits = candidate; ProgressRevision++; return true;
+        }
         public const float ScavengeSeconds = 12f;
         public const string ZoneName = "Back Alley";
         public const string FirstFindName = "Blue Bottle Cap";
@@ -178,6 +192,7 @@ namespace DumpsterDynasty
         {
             if (!CanRecruit) return false;
             Food -= RecruitCost;
+            outfits[2] = CourtyardOutfits.Starter(2);
             SpawnRecruit();
             ProgressRevision++;
             return true;
@@ -187,6 +202,7 @@ namespace DumpsterDynasty
 
         public CourtyardSnapshot Capture(long utcTicks) => new CourtyardSnapshot
         {
+            outfitVersion = 1, outfits = CourtyardOutfits.Copy(outfits),
             version = CourtyardSaveStore.CurrentVersion, savedUtcTicks = utcTicks, scrap = Scrap, food = Food, stashPlot = StashPlot,
             sortPlot = SortPlot, stashFlipped = StashFlipped, sortFlipped = SortFlipped, nestUpgraded = IsNestUpgraded, recruited = Recruit != null,
             trips = CompletedTrips, tripScrap = pendingScrap, tripSeconds = ScavengeRemaining, tripResident = travelSlot + 1,
@@ -199,6 +215,7 @@ namespace DumpsterDynasty
         {
             var yard = new CourtyardModel(roll);
             if (!CourtyardSaveStore.IsValid(state)) return yard;
+            yard.outfits = state.outfitVersion == 1 ? CourtyardOutfits.Copy(state.outfits) : CourtyardOutfits.LegacyRoster();
             yard.Scrap = state.scrap;
             yard.Food = state.food;
             yard.StashPlot = state.version == 1 ? CourtyardGrid.FromLegacyPlot(state.stashPlot) : state.stashPlot;

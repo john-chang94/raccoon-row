@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="512" viewBox="0 0 256 128"><title>Illustrated courtyard UI surfaces</title><desc>64 unit registered cells; runtime nine-slice border 14 source units, 9 logical pixels. Flat fills only.</desc>
+<g id="panel" transform="translate(0 0)">
+<path d="M14 5Q31 4 50 5 61 5 61 17L61 50Q61 62 49 62H15Q3 62 3 50V17Q3 5 14 5Z" fill="#e3d1ad"/>
+<path d="M14 3Q30 2.5 50 3 61 3 61 15L61 48Q61 60 49 60H15Q3 60 3 48V15Q3 3 14 3Z" fill="#faf0d9" stroke="#c0af8e" stroke-width="2" stroke-linejoin="round"/>
+</g>
+<g id="button" transform="translate(64 0)">
+<path d="M14 5Q31 4 50 5 61 5 61 17L61 50Q61 62 49 62H15Q3 62 3 50V17Q3 5 14 5Z" fill="#dac49e"/>
+<path d="M14 3Q30 2.5 50 3 61 3 61 15L61 48Q61 60 49 60H15Q3 60 3 48V15Q3 3 14 3Z" fill="#f8e8c8" stroke="#796246" stroke-width="2" stroke-linejoin="round"/>
+<path d="M8 16Q8 8 17 8H47Q56 8 56 16" fill="none" stroke="#fff4d8" stroke-width="1.1" stroke-linecap="round"/>
+</g>
+<g id="primary" transform="translate(128 0)">
+<path d="M14 5Q31 4 50 5 61 5 61 17L61 50Q61 62 49 62H15Q3 62 3 50V17Q3 5 14 5Z" fill="#4d633e"/>
+<path d="M14 3Q30 2.5 50 3 61 3 61 15L61 48Q61 60 49 60H15Q3 60 3 48V15Q3 3 14 3Z" fill="#647d4e" stroke="#405737" stroke-width="2" stroke-linejoin="round"/>
+<path d="M8 16Q8 8 17 8H47Q56 8 56 16" fill="none" stroke="#a8b77b" stroke-width="1.1" stroke-linecap="round"/>
+</g>
+<g id="disabled" transform="translate(192 0)">
+<path d="M14 5Q31 4 50 5 61 5 61 17L61 50Q61 62 49 62H15Q3 62 3 50V17Q3 5 14 5Z" fill="#d0c0a1"/>
+<path d="M14 3Q30 2.5 50 3 61 3 61 15L61 48Q61 60 49 60H15Q3 60 3 48V15Q3 3 14 3Z" fill="#e3d7bd" stroke="#b5a68c" stroke-width="2" stroke-linejoin="round"/>
+</g>
+<g id="hover" transform="translate(0 64)">
+<path d="M14 5Q31 4 50 5 61 5 61 17L61 50Q61 62 49 62H15Q3 62 3 50V17Q3 5 14 5Z" fill="#d2bc91"/>
+<path d="M14 3Q30 2.5 50 3 61 3 61 15L61 48Q61 60 49 60H15Q3 60 3 48V15Q3 3 14 3Z" fill="#eddeb9" stroke="#796246" stroke-width="2" stroke-linejoin="round"/>
+<path d="M8 16Q8 8 17 8H47Q56 8 56 16" fill="none" stroke="#fff4d8" stroke-width="1.1" stroke-linecap="round"/>
+</g>
+<g id="primary-hover" transform="translate(64 64)">
+<path d="M14 5Q31 4 50 5 61 5 61 17L61 50Q61 62 49 62H15Q3 62 3 50V17Q3 5 14 5Z" fill="#405737"/>
+<path d="M14 3Q30 2.5 50 3 61 3 61 15L61 48Q61 60 49 60H15Q3 60 3 48V15Q3 3 14 3Z" fill="#536f42" stroke="#405737" stroke-width="2" stroke-linejoin="round"/>
+<path d="M8 16Q8 8 17 8H47Q56 8 56 16" fill="none" stroke="#a8b77b" stroke-width="1.1" stroke-linecap="round"/>
+</g>
+<g id="badge" transform="translate(128 64)">
+<path d="M14 5Q31 4 50 5 61 5 61 17L61 50Q61 62 49 62H15Q3 62 3 50V17Q3 5 14 5Z" fill="#4d633e"/>
+<path d="M14 3Q30 2.5 50 3 61 3 61 15L61 48Q61 60 49 60H15Q3 60 3 48V15Q3 3 14 3Z" fill="#647d4e" stroke="#405737" stroke-width="2" stroke-linejoin="round"/>
+</g>
+<g id="quiet" transform="translate(192 64)">
+<path d="M14 5Q31 4 50 5 61 5 61 17L61 50Q61 62 49 62H15Q3 62 3 50V17Q3 5 14 5Z" fill="#e0cfac"/>
+<path d="M14 3Q30 2.5 50 3 61 3 61 15L61 48Q61 60 49 60H15Q3 60 3 48V15Q3 3 14 3Z" fill="#f4e9d0" stroke="#c0af8e" stroke-width="2" stroke-linejoin="round"/>
+</g>
+</svg>

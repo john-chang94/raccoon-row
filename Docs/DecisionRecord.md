@@ -107,3 +107,34 @@ Historical approvals and checkpoints through November 29, 2026. Read the [Decemb
 The owner requested the full usable-ground Build grid, immediate red/green dragged building previews, preserved shortest clear gate routes and resident gestures. The final selected-building direction supersedes the earlier Flip/Back menu: adjacent Move and Upgrade, free relocation without the subtitle, and exclusive outside-tap dismissal. Keep the fixed Nest’s authored Upgrade/Welcome flow. Stash/Sort Upgrade remains an explicitly disabled placeholder because stages, benefits, costs and art are not defined; do not invent progression. Preserve saved facing for compatibility without an active flip affordance.
 
 The owner authorized committing and pushing the verified accumulated milestone, then proceeding with the next bounded blueprint-aligned increment. No build distribution or module installation. Placement, gesture, building menu, general courtyard and continuous first-playable suites passed; portrait Play Mode and an isolated visible reload passed. See the acceptance document for coverage and remaining native/hardware evidence.
+
+## December 11, 2026 — Shared recruit body and replaceable starter outfit (approved design)
+
+John approved new recruits defaulting to the approved green-neck-bandana look using a shared base body and animation set. The starter outfit includes the green neck bandana and backpack, each as an independent removable/swappable cosmetic attachment. All accessories and attire must be replaceable, not baked into body art or animation frames. Optional accessories, attire and full-body styles can add variety over time; no stats, roles, classes or bespoke art requirement for every recruit. The roster shows individual resident names.
+
+This is approved future design, **not implemented functionality**. Preserve existing residents/saves, current appearances and saved outfit choices. Test neck bandana and backpack independently, together and absent in the follow-up implementation, including save/reload, both facings and relevant animations/contact points. Do not start recruitment/cosmetic implementation during the current art-first pass or change its priority. The authoritative roadmap details and acceptance criteria are in [Development Blueprint §5.1.1](Raccoon_Row_Development_Blueprint.md#511-approved-recruit-appearance-and-named-roster-december-11-2026), cross-referenced by §5.7; that addendum supersedes the earlier allowance to bake an outfit into a complete appearance atlas.
+
+
+## December 11, 2026 — refined art accepted for animation continuation
+
+The coordinating independent review compared the refined selected-Sort, build and collection portraits with the approved sheets and verification report. Warm gate/forest framing, city layers, furnished Sort/Nest, coherent UI and flat character heads are accepted for proceeding. This is acceptance of the current playable art scope, not pixel-identical mockups or final device polish. Retain editable art and tests.
+
+The next scoped pass fixes Sort forearm stretching/contact in near/far transfers and both facings (including mirrored legacy stations), all three free residents' tap/hold/drag/drop coverage including Pip, and Orange held-limb anatomy. Preserve busy gating, tap priorities, saves, existing art direction and unrelated work. Verify frame/contact sequences and actual portrait runtime; native simulator input where feasible remains distinct from physical testing. Stop for independent animation checkpoint review before the separately dispatched outfit follow-up. No commit, push, upload or distribution build.
+
+## December 11, 2026 — animation checkpoint accepted; recruit outfits authorized
+
+Independent review accepted fixed Sort segment length through both transfer directions/facings and the visible tap/hold/drop sequences for all three residents. This is local animation/input acceptance, not native or physical touch acceptance. Evidence: [animation checkpoint](Art/ResidentAnimation-December11.md).
+
+The owner authorized the bounded Blueprint §5.1.1 recruit-outfit milestone: shared base/animation set, independently removable starter accessory and backpack, separately layered attire including front straps, named roster controls and compatible saved choices. Existing residents and already-recruited purple Pip keep their appearances; old saves without outfit data must differ from intentional empty slots. No new population/gameplay/economy scope, shop, commit, push, upload or distribution build. John clarified that the approved green accessory is the neck bandana shown in the canonical art, not a forehead headband. This terminology question is closed; the neck bandana and backpack remain independent removable/swappable pieces, including backpack front straps under the same wearable ID.
+
+
+## December 11, 2026 — recruit-outfit local checkpoint awaiting review
+
+Implemented the authorized shared recruit body with independently removable green neck bandana and backpack/straps, named Collection → Crew outfit controls, explicit legacy appearance preservation and save distinction between missing fields and empty slots. John’s neck-bandana terminology clarification is applied throughout the roadmap; no forehead headband is introduced. Local model/handler, art and portrait Courtyard checks pass. Native simulator roster/save, tap/hold/release and placement checks were added using an isolated QA app; physical touch and the remaining native gaps are explicitly pending. See [RecruitOutfits-December11](Art/RecruitOutfits-December11.md) for inventory, evidence, exact coverage and limitations. This records an implementation checkpoint for independent review, not owner acceptance of the new assets or distribution readiness. Prior work remains uncommitted and preserved; no further milestone started.
+
+
+## December 11, 2026 — legacy timing match and scoped publication authorized
+
+John requested recovering actual original Dumpster Dynasty tap/hold/release timing, matching Raccoon Row’s interaction timing with source evidence and regressions, then committing and pushing the accepted art, animation and outfit work plus this timing pass. Include the approved iOS export-compliance hook only if separable and verified. Exclude unrelated Android settings, generated output, user changes and the parked balance refactor. No new distribution build or store action.
+
+John also approved interaction-design flexibility: when animation is disproportionately difficult or time-consuming, simplify or change a building’s design/contact points or redesign the interaction while preserving player intent where practical; this also applies to future raccoon-to-raccoon interactions. Blueprint §5.1.2 and AGENTS.md record this planning permission. No existing mechanic is being redesigned by this decision.

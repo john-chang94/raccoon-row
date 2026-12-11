@@ -96,7 +96,7 @@ public static class ResidentGestureSmoke
             Press(12, end, TouchPhase.Ended, now + .6f);
             Require(State == "Drop" && Vector2.Distance(target, resident.Position) < .01f, "Valid projected landing failed.");
             for (int i = 0; i < 3; i++)
-                Require((int)Call("ResidentFrame", now + .65f + i * .24f) == 7 + i, "Drop is missing a distinct frame.");
+                Require((int)Call("ResidentFrame", now + .65f + i * (5f / 1.2f / 3f)) == 7 + i, "Drop is missing a distinct frame.");
             Call("CancelResidentGesture");
 
             hit = CourtyardProjection.ToScreen(resident.Position) - new Vector2(0, 22);
@@ -178,7 +178,7 @@ public static class ResidentGestureSmoke
             Require(State == "Drop" && Vector2.Distance(orange.Position, landing) < .01f &&
                 green.Position == greenOrigin, "Orange landing moved the wrong body.");
             for (int i = 0; i < 3; i++)
-                Require((int)Call("ResidentFrame", now + .65f + i * .24f) == 7 + i, "Orange drop order failed.");
+                Require((int)Call("ResidentFrame", now + .65f + i * (5f / 1.2f / 3f)) == 7 + i, "Orange drop order failed.");
             Call("CancelResidentGesture");
             Hold(target, now);
             Press(12, new Vector2(180, 220), TouchPhase.Ended, now + .6f);

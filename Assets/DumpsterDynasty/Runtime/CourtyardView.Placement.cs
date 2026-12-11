@@ -59,6 +59,7 @@ namespace DumpsterDynasty
 
         private void OnDestroy()
         {
+            DisposeGroundPresentation();
             if (placementGridTexture != null) Destroy(placementGridTexture);
             if (placementFootprintTexture != null) Destroy(placementFootprintTexture);
         }

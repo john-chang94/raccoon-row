@@ -9,14 +9,19 @@ namespace DumpsterDynasty
         private const int MousePointer = -1;
         private const float HoldSeconds = .35f;
         private const float TapSlop = 14f;
-        private const float TapPoseSeconds = .45f;
-        private const float DropFrameSeconds = .24f;
+        // Original Scout: two gasp frames at 1 fps; release is three grumpy + two sigh
+        // frames at 1.2 fps. Preserve our approved one-pose tap / three-face drop,
+        // matching those full reaction durations. See Docs/LegacyInteractionTiming.md.
+        private const float TapPoseSeconds = 2f;
+        private const float HeldFramesPerSecond = 3f;
+        private const float DropFrameSeconds = (5f / 1.2f) / 3f;
         private const float LiftPixels = 12f;
-        private readonly Texture2D[] interactionPoses = new Texture2D[2];
+        private readonly Texture2D[] interactionPoses = new Texture2D[3];
         private int gestureSlot = -1;
-        private readonly int[] previousTap = { -1, -1 };
+        private readonly int[] previousTap = { -1, -1, -1 };
         private ResidentGesture residentGesture;
-        private int residentPointer;
+        private int residentPointer, residentMouseControl;
+        private Vector2 residentMousePoint;
         private int tapFrame = -1;
         private bool residentFacesLeft, ignoreMouseUntilUp;
         private float residentGestureStart, blockedDropUntil;
@@ -25,9 +30,7 @@ namespace DumpsterDynasty
         private void UpdateResidentPointer()
         {
             float now = Time.unscaledTime;
-            if (residentGesture == ResidentGesture.Tap && now - residentGestureStart >= TapPoseSeconds ||
-                residentGesture == ResidentGesture.Drop && now - residentGestureStart >= 3 * DropFrameSeconds)
-                CancelResidentGesture();
+            AdvanceResidentReaction(now);
 
             if (ResidentGestureInterrupted(Input.touchCount))
             {
@@ -54,10 +57,48 @@ namespace DumpsterDynasty
                 return;
             }
 
-            Vector2 mouse = ScreenToResidentCanvas(Input.mousePosition);
-            if (Input.GetMouseButtonDown(0)) ProcessResidentPointer(MousePointer, mouse, TouchPhase.Began, now);
-            else if (Input.GetMouseButtonUp(0)) ProcessResidentPointer(MousePointer, mouse, TouchPhase.Ended, now);
-            else if (Input.GetMouseButton(0)) ProcessResidentPointer(MousePointer, mouse, TouchPhase.Moved, now);
+            // Window events use the same canvas coordinates as buildings/placement. Legacy
+            // Input.mousePosition can disagree in a scaled or remote editor Game view.
+            if (residentMouseControl != 0)
+                ProcessResidentPointer(MousePointer, residentMousePoint, TouchPhase.Stationary, now);
+        }
+
+        private void AdvanceResidentReaction(float now)
+        {
+            if ((residentGesture == ResidentGesture.Tap && now >= residentGestureStart + TapPoseSeconds) ||
+                (residentGesture == ResidentGesture.Drop && now >= residentGestureStart + 3 * DropFrameSeconds))
+                CancelResidentGesture();
+        }
+
+        private void ReleaseResidentMouse()
+        {
+            if (residentMouseControl != 0 && GUIUtility.hotControl == residentMouseControl) GUIUtility.hotControl = 0;
+            residentMouseControl = 0;
+        }
+
+        private void HandleResidentMouse(Vector2 point)
+        {
+            Event e = Event.current;
+            int control = GUIUtility.GetControlID(FocusType.Passive);
+            if (Input.touchCount > 0 || ignoreMouseUntilUp || ResidentGestureInterrupted(Input.touchCount)) return;
+            if (e.type == EventType.MouseDown && e.button == 0)
+            {
+                ProcessResidentPointer(MousePointer, point, TouchPhase.Began, Time.unscaledTime);
+                if (residentGesture != ResidentGesture.Pressed) return;
+                residentMousePoint = point;
+                residentMouseControl = control;
+                GUIUtility.hotControl = control;
+                e.Use();
+            }
+            else if (residentMouseControl != 0 && GUIUtility.hotControl == residentMouseControl &&
+                (e.type == EventType.MouseDrag || e.type == EventType.MouseUp))
+            {
+                residentMousePoint = point;
+                bool released = e.type == EventType.MouseUp;
+                ProcessResidentPointer(MousePointer, point, released ? TouchPhase.Ended : TouchPhase.Moved, Time.unscaledTime);
+                if (released) ReleaseResidentMouse();
+                e.Use();
+            }
         }
 
         private bool ResidentGestureInterrupted(int touchCount) =>
@@ -129,8 +170,7 @@ namespace DumpsterDynasty
                     return;
                 }
 
-                float elapsed = now - residentGestureStart;
-                if (phase != TouchPhase.Ended && elapsed < HoldSeconds) return;
+                if (phase != TouchPhase.Ended && now < residentGestureStart + HoldSeconds) return;
                 residentFacesLeft = projectedFacesLeft[gestureSlot];
                 residentGestureStart = now;
                 if (phase == TouchPhase.Ended)
@@ -173,6 +213,7 @@ namespace DumpsterDynasty
 
         private void CancelResidentGesture()
         {
+            ReleaseResidentMouse();
             blockedDropUntil = 0f;
             Model?.EndResidentInteraction();
             residentGesture = ResidentGesture.None;
@@ -208,7 +249,7 @@ namespace DumpsterDynasty
         {
             float elapsed = Mathf.Max(0, now - residentGestureStart);
             if (residentGesture == ResidentGesture.Tap) return tapFrame;
-            if (residentGesture == ResidentGesture.Held) return 3 + (int)(elapsed * 3f) % 4;
+            if (residentGesture == ResidentGesture.Held) return 3 + (int)(elapsed * HeldFramesPerSecond) % 4;
             return 7 + Mathf.Min(2, (int)(elapsed / DropFrameSeconds));
         }
 
@@ -219,8 +260,10 @@ namespace DumpsterDynasty
             float y = 1f - (frame / 4 + 1) / 3f;
             var uv = residentFacesLeft ? new Rect(x + .25f, y, -.25f, 1f / 3f) :
                 new Rect(x, y, .25f, 1f / 3f);
-            attachments.Draw(new Rect(foot.x - 27 * scale, foot.y - 52.38f * scale,
-                54 * scale, 54 * scale), interactionPoses[gestureSlot], uv, ClipFor(gestureSlot), CourtyardAttachments.Gesture[frame], residentFacesLeft);
+            var host = new Rect(foot.x - 27 * scale, foot.y - 52.38f * scale, 54 * scale, 54 * scale);
+            if (Model.UsesSharedBody(gestureSlot))
+                attachments.DrawOutfit(host, Model.OutfitAt(gestureSlot), CourtyardAttachments.Gesture[frame], residentFacesLeft);
+            else attachments.Draw(host, interactionPoses[gestureSlot], uv, ClipFor(gestureSlot), CourtyardAttachments.Gesture[frame], residentFacesLeft);
         }
     }
 }
