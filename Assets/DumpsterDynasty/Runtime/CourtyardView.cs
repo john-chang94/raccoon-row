@@ -78,6 +78,9 @@ namespace DumpsterDynasty
         private long lastSavedUtc, pausedUtc;
         private float nextHeartbeat;
         private bool paused, saveIssue, recoveredBackup;
+        private CourtyardSaveStore.LoadStatus saveLoadStatus;
+        private bool SaveLoadBlocked => saveLoadStatus == CourtyardSaveStore.LoadStatus.Unreadable ||
+            saveLoadStatus == CourtyardSaveStore.LoadStatus.NewerVersion;
         private static readonly Color Cream = new Color32(255, 246, 215, 255);
         private static readonly Color Ink = new Color32(55, 57, 46, 255);
         private static readonly Color Leaf = new Color32(91, 114, 74, 255);
@@ -126,19 +129,31 @@ namespace DumpsterDynasty
             interactionPoses[1] = Resources.Load<Texture2D>("RaccoonRowOrangeInteraction");
             interactionPoses[2] = Resources.Load<Texture2D>("RaccoonRowPipInteraction");
             sortingLimbs = Resources.Load<Texture2D>("RaccoonRowSortingLimbs");
-            long now = System.DateTime.UtcNow.Ticks;
-            var snapshot = saveStore?.Load(out recoveredBackup);
-            if (snapshot != null) lastSavedUtc = snapshot.savedUtcTicks;
             projectedFurnishings = Resources.Load<Texture2D>("RaccoonRowProjectedFurnishings");
+            TryLoadSavedCourtyard();
+        }
+
+        private bool TryLoadSavedCourtyard()
+        {
+            var loaded = saveStore?.Load();
+            saveLoadStatus = loaded?.Status ?? CourtyardSaveStore.LoadStatus.Empty;
+            Model ??= new CourtyardModel(); // Hidden and frozen while loading is blocked.
+            if (SaveLoadBlocked) return false;
+            long now = System.DateTime.UtcNow.Ticks;
+            var snapshot = loaded?.Snapshot;
+            recoveredBackup = saveLoadStatus == CourtyardSaveStore.LoadStatus.Backup;
+            lastSavedUtc = snapshot?.savedUtcTicks ?? 0;
             Model = CourtyardModel.Restore(snapshot, now);
+            paused = false;
             // A restored Stash is already discovered; its session snack counter resets on load.
             watchFirstSnack = Model.StashPlot < 0;
             Checkpoint(now);
+            return true;
         }
 
         private void Update()
         {
-            if (paused) return;
+            if (paused || SaveLoadBlocked) return;
             UpdateBuildingPointer();
             UpdatePlacementPointer();
             UpdateResidentPointer();
@@ -157,7 +172,7 @@ namespace DumpsterDynasty
         private void OnApplicationPause(bool isPaused)
         {
             if (isPaused) { CancelResidentGesture(); CancelPlacementPointer(); CancelBuildingPointer(); }
-            if (saveStore == null || Model == null || paused == isPaused) return;
+            if (SaveLoadBlocked || saveStore == null || Model == null || paused == isPaused) return;
             long now = System.DateTime.UtcNow.Ticks;
             paused = isPaused;
             if (paused)
@@ -177,7 +192,7 @@ namespace DumpsterDynasty
 
         private void Checkpoint(long now)
         {
-            if (saveStore == null) return;
+            if (saveStore == null || SaveLoadBlocked) return;
             long savedAt = System.Math.Max(lastSavedUtc, now);
             // Avoid hammering storage on a failed write; retry at the next change or lifecycle checkpoint.
             savedRevision = Model.ProgressRevision;
@@ -225,8 +240,11 @@ namespace DumpsterDynasty
             float left = offset.x, top = offset.y;
             // Capture the physical GUI point before applying the safe-area canvas transform.
             Vector2 buildingPoint = (Event.current.mousePosition - offset) / scale;
-            if (!Model.IsPlacing) HandleBuildingMouse(buildingPoint);
-            HandleResidentMouse(buildingPoint);
+            if (!SaveLoadBlocked)
+            {
+                if (!Model.IsPlacing) HandleBuildingMouse(buildingPoint);
+                HandleResidentMouse(buildingPoint);
+            }
             Matrix4x4 previous = GUI.matrix;
             GUI.matrix = Matrix4x4.TRS(new Vector3(left, top, 0), Quaternion.identity, new Vector3(scale, scale, 1));
             repainting = Event.current.type == EventType.Repaint;
@@ -234,6 +252,12 @@ namespace DumpsterDynasty
             // Its UVs retain the same world registration and scale on every aspect ratio.
             if (repainting) DrawYard(viewport);
             GUI.BeginGroup(new Rect(0, 0, 360, 640));
+            if (SaveLoadBlocked)
+            {
+                DrawSaveLoadProblem();
+                GUI.EndGroup(); GUI.matrix = previous;
+                return;
+            }
             if (Model.IsPlacing) HandlePlacementMouse();
             // Keep interactive IMGUI controls on every event pass; decorative drawing needs only Repaint.
             if (repainting) DrawBuildingShadows();
@@ -256,6 +280,19 @@ namespace DumpsterDynasty
             GUI.EndGroup();
             GUI.matrix = previous;
             SaveIfChanged();
+        }
+
+        private void DrawSaveLoadProblem()
+        {
+            DrawPanel(new Rect(20, 244, 320, 166));
+            if (repainting)
+            {
+                bool newer = saveLoadStatus == CourtyardSaveStore.LoadStatus.NewerVersion;
+                GUI.Label(new Rect(32, 259, 296, 30), newer ? "A newer courtyard save" : "Couldn't open your courtyard", centered);
+                GUI.Label(new Rect(32, 294, 296, 25), newer ? "Update Raccoon Row to open it." : "Your saved files are unchanged.", centered);
+                GUI.Label(new Rect(32, 319, 296, 25), newer ? "Your saved files are unchanged." : "Retry to load your courtyard.", centered);
+            }
+            if (YardButton(new Rect(94, 354, 172, 44), "Retry", primary: true)) TryLoadSavedCourtyard();
         }
 
         private void DrawAwaySummary()

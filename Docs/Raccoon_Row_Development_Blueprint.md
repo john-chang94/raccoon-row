@@ -293,6 +293,8 @@ Milestones are completion gates rather than calendar commitments. Work may overl
 
 Automatic scavenging should be prototyped after manual concurrency is reliable (Milestone 2), with the final unlock, limits and offline policy chosen from vertical-slice tests and finalized before release. Connected-area design must be represented early in data and camera contracts, even if the second area is only a small navigation prototype in the slice. Cosmetics must be represented early in the art/data model before producing a large number of animation variants.
 
+**Current reliability continuation (December 11):** [Saved courtyard continuity](SaveContinuity.md) closes a reproduced unsupported/unreadable-save overwrite before expanding progression. This local checkpoint preserves current content and does not claim completion of Milestone 2 or hardware acceptance.
+
 ## 9. Expanded vertical slice scope proposal
 
 | Feature | Representative slice target |

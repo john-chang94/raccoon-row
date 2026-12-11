@@ -74,10 +74,14 @@ public static class ResidentTimingSmoke
         Pointer(hit + new Vector2(14.01f,0), TouchPhase.Moved, .21f); Require(State == "None", "Pre-hold drag was not cancelled");
         Pointer(hit, TouchPhase.Began, 0); Pointer(hit, TouchPhase.Ended, .1f);
         Require(State == "Tap", "Short tap failed"); int tap = (int)Call("ResidentFrame", .1f);
+        Vector2 otherHit = CourtyardProjection.ToScreen(spots[(slot + 1) % 3]) - new Vector2(0,22);
+        Pointer(otherHit, TouchPhase.Began, .2f); Pointer(otherHit, TouchPhase.Ended, .3f);
+        Require(State == "Tap" && Field<int>("gestureSlot") == slot, "Second resident interrupted the intentional global tap reaction gate");
         Advance(.1f + TapDuration - Epsilon);
         Require(State == "Tap" && (int)Call("ResidentFrame", .1f + TapDuration - Epsilon) == tap, "Tap pose did not hold for original total duration");
         yard.Tick(.01f); Require(yard.ResidentAt(slot).Position == spots[slot], "Tap released behavior ownership early");
         Advance(.1f + TapDuration + Epsilon); Require(State == "None", "Tap missed deadline: state=" + State + " start=" + Field<float>("residentGestureStart").ToString("R") + " input=" + (.1f + TapDuration).ToString("R") + " duration=" + typeof(CourtyardView).GetField("TapPoseSeconds", BindingFlags.NonPublic | BindingFlags.Static).GetRawConstantValue());
+        Pointer(otherHit, TouchPhase.Began, 2.2f); Require(State == "Pressed" && Field<int>("gestureSlot") == (slot + 1) % 3, "Second resident stayed blocked after tap expiry"); Cancel();
         Pointer(hit, TouchPhase.Began, 0); Pointer(hit, TouchPhase.Stationary, .35f);
         Vector2 land = new Vector2(270,440);
         Vector2 end = CourtyardProjection.ToScreen(land) - Field<Vector2>("residentGroundOffset");
@@ -88,12 +92,15 @@ public static class ResidentTimingSmoke
             Require((int)Call("ResidentFrame", boundary - Epsilon) == 6 + beat, "Drop frame advanced early");
             Require((int)Call("ResidentFrame", boundary + Epsilon) == 7 + beat, "Drop frame advanced late");
         }
+        Pointer(otherHit, TouchPhase.Began, 1f); Pointer(otherHit, TouchPhase.Ended, 1.1f);
+        Require(State == "Drop" && Field<int>("gestureSlot") == slot, "Second resident interrupted the intentional global release gate");
         Advance(.5f + DropDuration - Epsilon); Require(State == "Drop", "Drop ended early");
         var restored = CourtyardModel.Restore(yard.Capture(ticks), ticks);
         Require(restored.OutfitAt(slot).neck == yard.OutfitAt(slot).neck && restored.OutfitAt(slot).backpack == yard.OutfitAt(slot).backpack,
             "Reaction affected saved outfit");
         Advance(.5f + DropDuration + Epsilon); Require(State == "None", "Drop missed full-duration deadline");
         Require((int)typeof(CourtyardModel).GetField("interactionSlot", Private).GetValue(yard) == -1, "Reaction retained behavior ownership");
+        Pointer(otherHit, TouchPhase.Began, 5f); Require(State == "Pressed" && Field<int>("gestureSlot") == (slot + 1) % 3, "Second resident stayed blocked after release expiry"); Cancel();
         hit = CourtyardProjection.ToScreen(land) - new Vector2(0,22);
         Pointer(hit, TouchPhase.Began, 0); Pointer(hit, TouchPhase.Ended, .1f);
         Set("residentGestureStart", Time.unscaledTime); Set("buildOpen", true); Call("UpdateResidentPointer");

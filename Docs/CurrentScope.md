@@ -26,3 +26,7 @@ After independent acceptance of the playable art and local animation checkpoints
 ## December 11 timing and publication pass
 
 The accepted art, animation and outfit work is included in the authorized publication scope. [Legacy interaction timing](LegacyInteractionTiming.md) recovers the original defaults and records the timing-only adaptation, tests and native/physical distinctions. Blueprint §5.1.2 records approved design flexibility for costly building/social interactions; no existing mechanics are redesigned. The parked balance contract and unrelated Android settings remain outside this publication.
+
+## December 11 saved-courtyard continuity continuation
+
+The verified local checkpoint closes a reproduced startup overwrite of unsupported/unreadable saves, adds non-destructive Retry, and verifies legacy save/return continuity through the normal entry point. See [Save continuity](SaveContinuity.md) for classification, evidence and limits. No new gameplay content, balance tuning, gesture timing, commit/push or distribution is part of this continuation.

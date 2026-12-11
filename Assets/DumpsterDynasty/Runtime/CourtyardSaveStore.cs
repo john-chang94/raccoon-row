@@ -44,19 +44,44 @@ namespace DumpsterDynasty
             temp = primary + ".tmp";
         }
 
+        public enum LoadStatus { Empty, Primary, Backup, Unreadable, NewerVersion }
+        public sealed class LoadResult
+        {
+            public CourtyardSnapshot Snapshot { get; }
+            public LoadStatus Status { get; }
+            public bool CanContinue => Status == LoadStatus.Empty || Status == LoadStatus.Primary || Status == LoadStatus.Backup;
+            internal LoadResult(CourtyardSnapshot snapshot, LoadStatus status) { Snapshot = snapshot; Status = status; }
+        }
+        private enum FileStatus { Missing, Valid, Corrupt, Unavailable, NewerVersion }
+
+        // Missing is a fresh visit. Existing but unreadable/unsupported data is never a fresh visit.
+        public LoadResult Load()
+        {
+            var state = Read(primary, out var primaryStatus);
+            var previous = Read(backup, out var backupStatus);
+            if (primaryStatus == FileStatus.NewerVersion || backupStatus == FileStatus.NewerVersion)
+                return new LoadResult(null, LoadStatus.NewerVersion);
+            if (primaryStatus == FileStatus.Unavailable || backupStatus == FileStatus.Unavailable)
+                return new LoadResult(null, LoadStatus.Unreadable);
+            if (state != null) return new LoadResult(state, LoadStatus.Primary);
+            if (previous != null) return new LoadResult(previous, LoadStatus.Backup);
+            return new LoadResult(null, primaryStatus == FileStatus.Missing && backupStatus == FileStatus.Missing
+                ? LoadStatus.Empty : LoadStatus.Unreadable);
+        }
+
         public CourtyardSnapshot Load(out bool recoveredBackup)
         {
-            var state = Read(primary);
-            recoveredBackup = false;
-            if (state != null) return state;
-            state = Read(backup);
-            recoveredBackup = state != null;
-            return state;
+            var result = Load();
+            recoveredBackup = result.Status == LoadStatus.Backup;
+            return result.Snapshot;
         }
 
         public void Write(CourtyardSnapshot state)
         {
             if (!IsValid(state)) throw new ArgumentException("Invalid courtyard snapshot.");
+            // Recheck at the write boundary, including callers that never called Load.
+            // Do not replace a newer save/backup or turn failed reads into a reset.
+            if (!Load().CanContinue) throw new IOException("Saved courtyard cannot be safely replaced.");
             Directory.CreateDirectory(Path.GetDirectoryName(primary));
             // The temp file is never a load candidate. A failed write leaves the old save available.
             byte[] bytes = Encoding.UTF8.GetBytes(JsonUtility.ToJson(state));
@@ -66,21 +91,28 @@ namespace DumpsterDynasty
                 stream.Flush(true);
             }
             if (File.Exists(primary))
-                File.Replace(temp, primary, Read(primary) != null ? backup : null);
+                File.Replace(temp, primary, Read(primary, out _) != null ? backup : null);
             else File.Move(temp, primary);
         }
 
-        private static CourtyardSnapshot Read(string path)
+        private static CourtyardSnapshot Read(string path, out FileStatus status)
         {
+            status = FileStatus.Unavailable;
             try
             {
-                if (!File.Exists(path) || new FileInfo(path).Length > 4096) return null;
+                if ((File.GetAttributes(path) & FileAttributes.Directory) != 0 || new FileInfo(path).Length > 4096)
+                    return null;
                 var state = JsonUtility.FromJson<CourtyardSnapshot>(File.ReadAllText(path));
-                return IsValid(state) ? state : null;
+                if (state != null && (state.version > CurrentVersion || state.outfitVersion > 1))
+                { status = FileStatus.NewerVersion; return null; }
+                status = IsValid(state) ? FileStatus.Valid : FileStatus.Corrupt;
+                return status == FileStatus.Valid ? state : null;
             }
+            catch (FileNotFoundException) { status = FileStatus.Missing; return null; }
+            catch (DirectoryNotFoundException) { status = FileStatus.Missing; return null; }
             catch (IOException) { return null; }
             catch (UnauthorizedAccessException) { return null; }
-            catch (ArgumentException) { return null; }
+            catch (ArgumentException) { status = FileStatus.Corrupt; return null; }
         }
 
         public static bool IsValid(CourtyardSnapshot state)
