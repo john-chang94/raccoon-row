@@ -19,7 +19,7 @@ namespace DumpsterDynasty
             if (Model.IsPlacing || building == BuildingSelection.Stash && Model.StashPlot < 0 ||
                 building == BuildingSelection.Sort && Model.SortPlot < 0) return;
             selectedBuilding = building;
-            buildOpen = collectionOpen = false;
+            buildOpen = collectionOpen = destinationsOpen = returnsOpen = false;
             CancelResidentGesture();
         }
 
@@ -131,7 +131,7 @@ namespace DumpsterDynasty
             if (occupied.width > 0 && occupied.height > 0) DrawGroundPatch(ref selectedGround, occupied, true);
         }
 
-        private bool BuildingInputBlocked(Vector2 point) => Model.IsPlacing || collectionOpen ||
+        private bool BuildingInputBlocked(Vector2 point) => Model.IsPlacing || collectionOpen || destinationsOpen || returnsOpen ||
             !new Rect(0, 164, 360, 335).Contains(point);
 
         private void ProcessBuildingPointer(int id, Vector2 point, TouchPhase phase)
@@ -185,7 +185,7 @@ namespace DumpsterDynasty
 
         private void UpdateBuildingPointer()
         {
-            if (Model.IsPlacing || collectionOpen || Input.touchCount > 1)
+            if (Model.IsPlacing || collectionOpen || destinationsOpen || returnsOpen || Input.touchCount > 1)
             {
                 CancelBuildingPointer();
                 buildingIgnoreMouse |= Input.touchCount > 0;

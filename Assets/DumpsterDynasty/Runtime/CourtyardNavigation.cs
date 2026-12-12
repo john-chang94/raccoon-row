@@ -75,14 +75,48 @@ namespace DumpsterDynasty
         private readonly float[] goalCosts;
         private readonly bool[] reachesGate;
 
-        public CourtyardNavigation(int stash, int sort)
+        private readonly int stashPlot, sortPlot, nook;
+        private readonly CourtyardNavigation[] nookRoutes = new CourtyardNavigation[3];
+
+        // The outdoor graph treats the complete drawn Nest as a solid. A resident's
+        // private nook graph opens only their bedding and the authored front entrance.
+        public CourtyardNavigation ForNook(int slot) => nook >= 0 ? this :
+            nookRoutes[slot] ?? (nookRoutes[slot] = new CourtyardNavigation(stashPlot, sortPlot, slot));
+        public CourtyardNavigation ForResident(int slot, Vector2 start, Vector2 goal) =>
+            CourtyardGrid.Expand(Nest, Clearance + .01f).Contains(start) ||
+            CourtyardGrid.Expand(Nest, Clearance + .01f).Contains(goal) ? ForNook(slot) : this;
+        private static int NearestNook(Vector2 point)
         {
+            int slot = 0;
+            for (int i = 1; i < NestSpots.Length; i++)
+                if ((point - NestSpots[i]).sqrMagnitude < (point - NestSpots[slot]).sqrMagnitude) slot = i;
+            return slot;
+        }
+        // Nook-only bedding must stay inside the same outer solid used by the
+        // outdoor graph. Otherwise its clearance can block an outdoor corner when
+        // a resident switches route graphs at the Nest edge (e.g. x=203.0099).
+        public static Rect Bedding(int slot)
+        {
+            Vector2 mat = NestMat(slot);
+            return Rect.MinMaxRect(Mathf.Max(Nest.xMin, mat.x - 30), Mathf.Max(Nest.yMin, mat.y - 14),
+                Mathf.Min(Nest.xMax, mat.x + 30), Mathf.Min(Nest.yMax, mat.y + 14));
+        }
+
+        public CourtyardNavigation(int stash, int sort) : this(stash, sort, -1) { }
+        private CourtyardNavigation(int stash, int sort, int allowedNook)
+        {
+            stashPlot = stash; sortPlot = sort; nook = allowedNook;
+            if (nook < 0) AddSolid(Nest);
+            else
+            {
+                for (int slot = 0; slot < 3; slot++) if (slot != nook) AddSolid(Bedding(slot));
             // Rear board, two end boards, and the low front lip with its mat entrance.
             AddSolid(Rect.MinMaxRect(Nest.xMin, Nest.yMin, Nest.xMax, 454));
             AddSolid(Rect.MinMaxRect(Nest.xMin, 454, 33, Nest.yMax));
             AddSolid(Rect.MinMaxRect(195, 454, Nest.xMax, Nest.yMax));
             AddSolid(Rect.MinMaxRect(33, 504, NestEntranceLeft.x, Nest.yMax));
             AddSolid(Rect.MinMaxRect(NestEntranceRight.x, 504, 195, Nest.yMax));
+            }
             foreach (Rect scenery in Scenery) AddSolid(scenery);
             if (stash >= 0) AddSolid(CourtyardGrid.WorldFootprint(stash, CourtyardGrid.Building.Stash));
             if (sort >= 0) AddSolid(CourtyardGrid.WorldFootprint(sort, CourtyardGrid.Building.Sort));
@@ -124,6 +158,7 @@ namespace DumpsterDynasty
 
         public bool Walkable(Vector2 p)
         {
+            if (nook < 0 && Nest.Contains(p)) return ForNook(NearestNook(p)).Walkable(p);
             if (!OnGround(p)) return false;
             foreach (Rect r in solids)
                 if (p.x > r.xMin + Epsilon && p.x < r.xMax - Epsilon &&
@@ -144,6 +179,13 @@ namespace DumpsterDynasty
 
         public bool Clear(Vector2 a, Vector2 b)
         {
+            if (nook < 0 && (Nest.Contains(a) || Nest.Contains(b)))
+            {
+                // A geometry-only caller has no resident identity. Accept a segment if
+                // an intended nook permits it; live movement always uses ForResident.
+                for (int slot = 0; slot < 3; slot++) if (ForNook(slot).Clear(a, b)) return true;
+                return false;
+            }
             if (!Walkable(a) || !Walkable(b)) return false;
             foreach (Rect r in solids)
             {
@@ -156,6 +198,7 @@ namespace DumpsterDynasty
 
         public bool Accessible(Vector2 point)
         {
+            if (nook < 0 && Nest.Contains(point)) return ForNook(NearestNook(point)).Accessible(point);
             if (Clear(point, GateMouth)) return true;
             if (!Walkable(point)) return false;
             for (int i = 0; i < corners.Count; i++)
@@ -165,6 +208,8 @@ namespace DumpsterDynasty
 
         public float Route(Vector2 start, Vector2 goal, out Vector2 next)
         {
+            if (nook < 0 && (Nest.Contains(start) || Nest.Contains(goal)))
+                return ForNook(NearestNook(Nest.Contains(goal) ? goal : start)).Route(start, goal, out next);
             next = goal;
             if (Clear(start, goal)) return Vector2.Distance(start, goal);
             next = start;

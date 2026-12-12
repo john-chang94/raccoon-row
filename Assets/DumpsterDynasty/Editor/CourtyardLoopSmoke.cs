@@ -108,6 +108,8 @@ namespace DumpsterDynasty.Editor
                         if (model.CompletedTrips == 0) return;
                         Require(departure && returning && !model.GateOpen && model.Scrap == reward && model.Food == 1 &&
                             model.IsBottleCapUnread && model.CanUpgradeNest, "First haul/gate/discovery did not land once.");
+                        Require(model.ReturnTrips == 1 && model.ReturnTripScrap == reward, "Live first return has no durable receipt.");
+                        model.AcknowledgeReturn();
                         model.MarkBottleCapSeen();
                         Require(!model.IsBottleCapUnread && model.HasBottleCap, "Collection lost the find or retained New.");
                         Require(model.TryUpgradeNest() && !model.TryUpgradeNest() && model.NestCapacity == 3 &&
@@ -136,6 +138,8 @@ namespace DumpsterDynasty.Editor
                         model.CancelPlacement();
                         Require(model.StashPlot == Left && model.Scrap == balance && model.BeginMoveStash() &&
                             model.TryTargetPlot(Right) && model.Scrap == balance, "Cancel/free relocation changed cost or failed.");
+                        Require(model.ReturnTrips == 1 && model.ReturnTripScrap == reward, "Repeat live receipt lost its attribution.");
+                        model.AcknowledgeReturn();
                         snackCount = model.SnacksTaken;
                         Next("optional Sort, blocked/cancel and free Stash relocation");
                         break;

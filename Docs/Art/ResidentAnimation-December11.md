@@ -1,5 +1,7 @@
 # Resident animation/input checkpoint — December 11, 2026
 
+**Sort reach superseded after physical feedback:** [the Sort/Nest correction](SortNest-December11.md) replaces the long 14/14-unit construction and distant contact targets described below. This document retains the historical acceptance record; it is not the current Sort art/geometry contract.
+
 **Accepted locally — December 11, 2026.** The coordinating independent review inspected the live mouse sheet, all six Sort sequences and the test report and accepted the animation/interaction checkpoint. The coordinating review accepted the refined playable art **to proceed** before this work began; it did not assert pixel-identical mockups or final device polish. This pass changes only the deferred animation/input scope. The approved removable neck-bandana/backpack/shared-body follow-up was queued at this checkpoint and is now documented in RecruitOutfits-December11.md in Blueprint §5.1.1 and §5.7.
 
 ## Runtime changes and source contracts

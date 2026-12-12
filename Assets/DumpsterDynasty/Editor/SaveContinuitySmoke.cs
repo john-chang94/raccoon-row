@@ -20,7 +20,7 @@ public static class SaveContinuitySmoke
         ",\"sortPlot\":" + (version == 1 ? 1 : 11) +
         ",\"stashFlipped\":true,\"sortFlipped\":true,\"nestUpgraded\":true,\"recruited\":true,\"trips\":2," +
         "\"tripScrap\":4,\"tripSeconds\":12,\"tripResident\":0}";
-    static string Future(long ticks) => "{\"version\":3,\"savedUtcTicks\":" + ticks + ",\"futureProgress\":\"preserve me\"}";
+    static string Future(long ticks) => "{\"version\":4,\"savedUtcTicks\":" + ticks + ",\"futureProgress\":\"preserve me\"}";
     static object Call(CourtyardView view, string name, params object[] args) => typeof(CourtyardView).GetMethod(name, Private).Invoke(view, args);
     static T Field<T>(CourtyardView view, string name) => (T)typeof(CourtyardView).GetField(name, Private).GetValue(view);
     static string Case(string name) { string path = Path.Combine(root, name); Directory.CreateDirectory(path); return path; }

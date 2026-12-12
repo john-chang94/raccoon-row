@@ -27,14 +27,14 @@ namespace DumpsterDynasty
         {
             DrawPanel(new Rect(14, 224, 332, 324));
             if (YardButton(new Rect(23, 233, 153, 36), "Crew", primary: collectionCrew)) collectionCrew = true;
-            if (YardButton(new Rect(183, 233, 154, 36), "Finds", primary: !collectionCrew)) collectionCrew = false;
+            if (YardButton(new Rect(183, 233, 154, 36), "Finds", primary: !collectionCrew)) { collectionCrew = false; Model.MarkFindsSeen(); }
             if (!collectionCrew)
             {
+                Model.MarkFindsSeen(); // Also covers reopening directly onto the already-selected Finds tab.
                 if (repainting)
                 {
-                    GUI.Label(new Rect(28, 290, 304, 26), Model.HasBottleCap ? "FOUND IN BACK ALLEY" : "A place for your finds", centered);
-                    if (Model.HasBottleCap) { DrawBottleCap(158, 335, 44); GUI.Label(new Rect(28, 386, 304, 30), CourtyardModel.FirstFindName, centered); }
-                    else GUI.Label(new Rect(28, 335, 304, 50), "Scavenge to discover your first keepsake", centered);
+                    DrawFindRow(new Rect(25, 282, 310, 112), false);
+                    DrawFindRow(new Rect(25, 405, 310, 112), true);
                 }
                 return;
             }

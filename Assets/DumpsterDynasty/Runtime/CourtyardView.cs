@@ -39,7 +39,7 @@ namespace DumpsterDynasty
         private static readonly Rect BittenCookie = new Rect(24, 113, 12, 12);
         private static readonly Rect Washer = new Rect(42, 113, 12, 12);
         private Texture2D sortingLimbs;
-        public const float SortingUpperArmLength = 14f, SortingForearmLength = 14f;
+        public const float SortingUpperArmLength = 8f, SortingForearmLength = 8f;
         private readonly ActorDraw[] drawOrder = new ActorDraw[7];
         public const int MobileTargetFrameRate = 60;
         private static readonly string UpgradeAction = $"Upgrade Nest Pile  •  {CourtyardModel.NestUpgradeCost} scrap";
@@ -267,6 +267,7 @@ namespace DumpsterDynasty
                 DrawBuildingSelection();
                 DrawNest();
                 DrawNestMats();
+                DrawNestLip();
                 DrawCrew(); // Structures and residents share this depth queue.
                 if (Model.IsPlacing) DrawPlacementPreview();
                 DrawTop();
@@ -277,6 +278,8 @@ namespace DumpsterDynasty
             DrawAwaySummary();
             DrawActions();
             if (collectionOpen) DrawCollection();
+            if (destinationsOpen) DrawDestinations();
+            if (returnsOpen) DrawTripReturns();
             GUI.EndGroup();
             GUI.matrix = previous;
             SaveIfChanged();
@@ -295,35 +298,10 @@ namespace DumpsterDynasty
             if (YardButton(new Rect(94, 354, 172, 44), "Retry", primary: true)) TryLoadSavedCourtyard();
         }
 
-        private void DrawAwaySummary()
-        {
-            if (!Model.HasReturnSummary && !recoveredBackup && !saveIssue) return;
-            DrawPanel(new Rect(14, 131, 332, 33));
-            if (repainting)
-            {
-                if (hudReturnScrap != Model.ReturnScrap || hudReturnFoundCap != Model.ReturnFoundBottleCap)
-                {
-                    hudReturnScrap = Model.ReturnScrap;
-                    hudReturnFoundCap = Model.ReturnFoundBottleCap;
-                    awayIncomeText = $"While away  •  +{hudReturnScrap} scrap" + (hudReturnFoundCap ? "  •  +1 food" : "");
-                }
-                string message = saveIssue ? "Couldn't save your progress" : recoveredBackup ? "Recovered your last backup" :
-                    awayIncomeText;
-                GUI.Label(new Rect(23, 133, 271, 29), message, small);
-            }
-            if (!saveIssue && YardButton(new Rect(301, 132, 39, 31), "OK"))
-            {
-                // Recovery is a separate notice: acknowledging it must not hide the return receipt.
-                if (recoveredBackup) recoveredBackup = false;
-                else Model.AcknowledgeReturn();
-            }
-        }
-
         private void DrawCrew()
         {
             int count = 0;
             AddStructure(ref count, 1, new Vector2(180, GateGround));
-            AddStructure(ref count, 2, CourtyardNavigation.Nest.max);
             if (Model.StashPlot >= 0) AddStructure(ref count, 3, CourtyardModel.PlotCenter(Model.StashPlot));
             if (Model.SortPlot >= 0) AddStructure(ref count, 4, CourtyardModel.PlotCenter(Model.SortPlot));
             for (int slot = 0; slot < Model.CrewCount; slot++)
@@ -331,8 +309,8 @@ namespace DumpsterDynasty
                 var resident = Model.ResidentAt(slot);
                 Vector2 velocity = CourtyardProjection.Direction(resident.WalkVelocity);
                 if (Mathf.Abs(velocity.x) > 0.25f) projectedFacesLeft[slot] = velocity.x < 0;
-                bool traveling = slot == Model.TravelSlot;
-                if ((!traveling || Model.ShowTraveler) && (slot != gestureSlot || residentGesture != ResidentGesture.Held))
+                bool traveling = Model.IsTraveling(slot);
+                if (Model.IsResidentVisible(slot) && (slot != gestureSlot || residentGesture != ResidentGesture.Held))
                     AddActor(ref count, resident, PortraitFor(slot), slot, traveling);
             }
             for (int i = 0; i < count; i++)
@@ -341,10 +319,12 @@ namespace DumpsterDynasty
                 switch (item.Kind)
                 {
                     case 1: DrawGate(); break;
-                    case 2: DrawNestLip(); break;
                     case 3: DrawStash(); break;
                     case 4: DrawSortStation(); break;
-                    default: DrawRaccoon(item.Raccoon, item.Portrait, item.Slot, item.Traveling); break;
+                    default:
+                        DrawRaccoon(item.Raccoon, item.Portrait, item.Slot, item.Traveling);
+                        DrawNestOcclusion(item.Raccoon.Position);
+                        break;
                 }
             }
         }
@@ -536,6 +516,8 @@ namespace DumpsterDynasty
         {
             Vector2 center = CourtyardModel.PlotCenter(Model.SortPlot);
             DrawProjected(1, CourtyardProjection.ToScreen(center), Model.SortFlipped);
+            SortingTrayPositions(center, Model.SortFlipped, out Vector2 first, out Vector2 second);
+            DrawProjected(10, first); DrawProjected(10, second);
             var visitor = Model.SortVisitor;
             float age = visitor?.Activity == CourtyardModel.Activity.Sort ? visitor.ActivityAge : 0f;
             EvaluateProjectedSortingPose(center, Model.ItemsSorted, age, out Vector2 washer, out bool held, Model.SortFlipped);
@@ -545,11 +527,23 @@ namespace DumpsterDynasty
         public static void EvaluateProjectedSortingPose(Vector2 center, int sorted, float age,
             out Vector2 washer, out bool held, bool flipped = false)
         {
-            EvaluateSortingPose(Vector2.zero, sorted, age, out Vector2 local, out held);
-            // The trays share the authored tabletop datum; the lift remains screen-vertical.
-            washer = CourtyardProjection.ToScreen(center + new Vector2(local.x, 24))
-                - new Vector2(0, 14 + 2 - local.y);
-            washer = MirrorBuildingPoint(washer, CourtyardProjection.ToScreen(center), flipped);
+            SortingTrayPositions(center, flipped, out Vector2 first, out Vector2 second);
+            Vector2 source = (sorted & 1) == 0 ? first : second;
+            Vector2 destination = (sorted & 1) == 0 ? second : first;
+            held = age >= SortPickup && age < SortSetDown;
+            float progress = Mathf.SmoothStep(0, 1, (age - SortPickup) / (SortSetDown - SortPickup));
+            washer = Vector2.Lerp(source, destination, progress) -
+                new Vector2(0, held ? 3f * Mathf.Sin(Mathf.PI * progress) : 0);
+        }
+
+        public static void SortingTrayPositions(Vector2 center, bool flipped, out Vector2 first, out Vector2 second)
+        {
+            Vector2 anchor = CourtyardProjection.ToScreen(center);
+            // Portable trays sit at the worker's reachable edge in either saved furnishing
+            // facing. The saved footprint and approach stay fixed; the prop is not a rig target
+            // across the bench. These contacts are on the corresponding mirrored tabletop.
+            first = anchor + (flipped ? new Vector2(16, -10) : new Vector2(0, 0));
+            second = anchor + (flipped ? new Vector2(22, -13) : new Vector2(7, 2));
         }
 
         private void DrawPlacementPreview()
@@ -586,12 +580,10 @@ namespace DumpsterDynasty
         {
             float reach = held ? 1f : age < SortPickup ? Mathf.SmoothStep(0, 1, age / SortPickup) :
                 Mathf.SmoothStep(1, 0, (age - SortSetDown) / (CourtyardModel.SortSeconds - SortSetDown));
-            // Three authored bends keep the paw contacts and tail root fixed.
-            // Only the upper coat bends; the complete figure is never slid off its feet.
+            // Compact bent-arm poses use the approved body proportions. No torso slide or
+            // lengthening is needed to compensate for a distant prop contact.
             float facing = mirrored ? -1f : 1f;
-            float distance = Mathf.InverseLerp(20, 50, (stance.x - washer.x) * facing);
-            float bend = Mathf.Round(Mathf.Lerp(3f, 9f, distance) * reach / 4.5f) * 4.5f;
-            lean = new Vector2(-bend * facing, 0);
+            lean = Vector2.zero;
             shoulder = stance + lean + new Vector2(-8f * facing, -23f);
             Vector2 restPaw = stance + new Vector2(mirrored ? 0f : -15f, -14);
             return Vector2.Lerp(restPaw, washer, reach);
@@ -762,58 +754,6 @@ namespace DumpsterDynasty
             }
         }
 
-        private void DrawScavenge()
-        {
-            var stage = Model.ScavengeStage;
-            if (stage == CourtyardModel.TripStage.None)
-            {
-                // A new live haul takes precedence even if an older return receipt is still open.
-                bool liveHaul = Model.LastTripScrap > 0 && !Model.LastTripWasAway;
-                int scrap = liveHaul ? Model.LastTripScrap : Model.ReturnTripScrap;
-                if (scrap == 0) return;
-                if (!liveHaul)
-                {
-                    // Away totals already have a durable receipt. Keep just its discovery here.
-                    if (Model.ReturnFoundBottleCap && Model.IsBottleCapUnread && !collectionOpen)
-                    {
-                        DrawPanel(new Rect(159, 78, 187, 32));
-                        DrawBottleCap(172, 88, 13);
-                        GUI.Label(new Rect(193, 79, 145, 29), CourtyardModel.FirstFindName, small);
-                    }
-                    return;
-                }
-                bool withFind = liveHaul ? Model.LastTripFoundBottleCap : Model.ReturnFoundBottleCap;
-                DrawPanel(new Rect(159, 78, 187, withFind ? 49 : 32));
-                if (hudTripScrap != scrap || hudFoundCap != withFind)
-                {
-                    hudTripScrap = scrap;
-                    hudFoundCap = withFind;
-                    tripText = $"+{hudTripScrap} scrap" + (withFind ? "  •  +1 food" : " from Back Alley");
-                }
-                GUI.Label(new Rect(169, 79, 169, 25), tripText, small);
-                if (withFind)
-                {
-                    DrawBottleCap(180, 105, 13);
-                    GUI.Label(new Rect(199, 101, 138, 22), CourtyardModel.FirstFindName, small);
-                }
-                return;
-            }
-
-            int seconds = Mathf.CeilToInt(Model.ScavengeRemaining);
-            if (stage == CourtyardModel.TripStage.Scavenging && hudSeconds != seconds)
-            {
-                hudSeconds = seconds;
-                countdownText = $"0:{hudSeconds:00}";
-            }
-            string status = stage == CourtyardModel.TripStage.Departing ? "Heading out" :
-                stage == CourtyardModel.TripStage.Returning ? "Coming home" : countdownText;
-            DrawPanel(new Rect(208, 78, 138, 51));
-            DrawOutfitPortrait(new Rect(213, 84, 29, 30), Model.TravelSlot, Model.OutfitAt(Model.TravelSlot));
-            GUI.Label(new Rect(215, 111, 26, 15), "×1", centered);
-            GUI.Label(new Rect(247, 80, 94, 23), "Scavenging", small);
-            GUI.Label(new Rect(247, 103, 94, 20), status, small);
-        }
-
         private void DrawBottleCap(float x, float y, float size) =>
             DrawUiIcon(2, new Rect(x, y, size, size));
 
@@ -875,18 +815,20 @@ namespace DumpsterDynasty
             var build = new Rect(129, 565, 102, 51);
             var collection = new Rect(236, 565, 101, 51);
 
-            bool tripActive = Model.ScavengeStage != CourtyardModel.TripStage.None;
-            bool canScavenge = Model.CanStartScavenge;
+            bool tripActive = Model.ActiveTripCount > 0;
             bool growthAvailable = Model.CanUpgradeNest || Model.CanRecruit;
             bool suggestBuild = (Model.StashPlot < 0 && Model.Scrap >= CourtyardModel.SnackCost) || Model.CanBuildSort;
-            if (YardButton(scavenge, tripActive ? "Away" : canScavenge ? "Scavenge" : "Busy", YardIcon.Gate,
-                primary: !buildOpen && !collectionOpen && !growthAvailable && SuggestFirstScavenge,
-                enabled: canScavenge))
-                Model.TryStartScavenge();
+            if (YardButton(scavenge, destinationsOpen ? "Close" : "Scavenge", YardIcon.Gate,
+                primary: destinationsOpen || !buildOpen && !collectionOpen && !growthAvailable && SuggestFirstScavenge))
+            {
+                destinationsOpen = !destinationsOpen;
+                buildOpen = collectionOpen = returnsOpen = false; CancelResidentGesture(); return;
+            }
 
             if (YardButton(build, buildOpen ? "Close" : "Build", YardIcon.Build,
                 primary: !collectionOpen && (buildOpen || (!growthAvailable && suggestBuild))))
             {
+                destinationsOpen = returnsOpen = false;
                 buildOpen = !buildOpen;
                 collectionOpen = false;
                 return;
@@ -895,13 +837,14 @@ namespace DumpsterDynasty
             if (YardButton(collection, collectionOpen ? "Close" : "Collection", YardIcon.Find,
                 primary: collectionOpen))
             {
+                destinationsOpen = returnsOpen = false;
                 collectionOpen = !collectionOpen;
-                if (collectionOpen) { Model.MarkBottleCapSeen(); OpenRosterResident(0); CancelResidentGesture(); }
+                if (collectionOpen) { OpenRosterResident(0); CancelResidentGesture(); }
                 buildOpen = false;
                 return;
             }
 
-            if (repainting && !collectionOpen && Model.IsBottleCapUnread)
+            if (repainting && !collectionOpen && Model.HasUnreadFind)
             {
                 // Visually attached to the dock; no extra button, interruption or hit target.
                 var badge = new Rect(collection.xMax - 32, collection.y + 3, 29, 15);
@@ -915,7 +858,7 @@ namespace DumpsterDynasty
                 return;
             }
 
-            if (collectionOpen) return;
+            if (collectionOpen || destinationsOpen || returnsOpen) return;
             var contextual = new Rect(23, 505, 314, 47);
             if (Model.CanUpgradeNest)
             {

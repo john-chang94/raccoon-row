@@ -140,7 +140,7 @@ namespace DumpsterDynasty.Editor
                 "Existing coordinates or progress changed on projected restore.");
             Vector2 center = CourtyardModel.PlotCenter(Middle);
             CourtyardView.EvaluateProjectedSortingPose(center, 0, 0, out Vector2 source, out bool held);
-            Require(!held && Vector2.Distance(source, CourtyardProjection.ToScreen(center + new Vector2(-13, 24)) - new Vector2(0,14)) < .001f,
+            Require(!held && Vector2.Distance(source, CourtyardProjection.ToScreen(center)) < .001f,
                 "Washer source is not registered to the projected tabletop.");
             CourtyardView.EvaluateProjectedSortingPose(center, 0, 1.79f, out Vector2 end, out held);
             CourtyardView.EvaluateProjectedSortingPose(center, 1, 0, out Vector2 next, out _);
@@ -757,7 +757,7 @@ namespace DumpsterDynasty.Editor
                 for (int i = 0; i < previous.Length; i++)
                 {
                     var r = yard.ResidentAt(i);
-                    Require(yard.Navigation.Clear(previous[i], r.Position), "Work or Nest route crossed a solid.");
+                    Require(yard.Navigation.ForResident(i, previous[i], r.Position).Clear(previous[i], r.Position), "Work or Nest route crossed a solid.");
                     rested[i] |= r.Activity == CourtyardModel.Activity.Rest && r.Position == CourtyardModel.NestSpot(i);
                 }
             }
@@ -813,6 +813,7 @@ namespace DumpsterDynasty.Editor
                 () => throw new InvalidOperationException("Pending shared trip was rerolled."));
             Require(restored.TravelSlot == yard.TravelSlot && state.tripResident == yard.TravelSlot + 1,
                 "Restoring a trip switched resident cosmetics.");
+            state.version = 2; // Exercise the actual legacy wire contract, not a malformed v3 mirror.
             state.tripResident = 0;
             Require(CourtyardModel.Restore(state, now).TravelSlot == 1, "Legacy pending traveler was lost.");
             state.tripResident = 4;

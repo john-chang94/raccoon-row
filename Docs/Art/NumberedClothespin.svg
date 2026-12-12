@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 64 64">
+<title>Numbered clothespin — Apartment Backlot keepsake</title>
+<desc>A worn wooden laundry pin, teal painted seven, dark warm outlines and hard solid shadow shapes. No gradients or filters.</desc>
+<g transform="rotate(24 32 32)" stroke="#514135" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">
+<path d="M23 8Q22 5 26 5L38 6Q41 7 40 11L37 28 40 53Q41 57 37 58L30 57 28 40 26 56Q21 58 20 54L23 30Z" fill="#bd8751"/>
+<path d="M23 8Q24 5 28 6L34 7 33 27 35 52Q35 55 31 55L28 38 25 53Q22 54 22 51L25 28Z" fill="#e7bf82" stroke="none"/>
+<path d="M28 31 28 40M26 13 25 21M32 44 33 50" fill="none" stroke="#b78450" stroke-width="1.2"/>
+<path d="M22 28Q30 25 38 29L38 33Q29 30 22 33Z" fill="#a6afa0"/>
+<path d="M24 29 25 32M28 28 29 31M32 28 33 31M36 29 36 32" fill="none" stroke="#657263" stroke-width="1.2"/>
+<path d="M28 12 35 13 29 22" fill="none" stroke="#4e8587" stroke-width="3.2"/>
+</g></svg>

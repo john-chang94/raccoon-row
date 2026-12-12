@@ -142,3 +142,8 @@ John also approved interaction-design flexibility: when animation is disproporti
 ## December 11, 2026 — continued first-playable save reliability
 
 After the verified b7865e9 push, John authorized continuing development through a coherent checkpoint without another commit/push/upload. Inspection selected a bounded save-continuity increment: reproduce and prevent startup overwrites when an existing save cannot be safely read, add a non-destructive Retry state, and check old saves plus native return flow. This is implementation within the approved persistence/first-playable scope, not a new content or economy decision. The older parked balance/Android worktree is not reset, rebased or modified. See [Save continuity](SaveContinuity.md).
+
+
+## December 12, 2026 — Apartment Backlot approved
+
+John approved the proposed quiet apartment backlot with laundry lines, planters and a numbered wooden clothespin. It unlocks after Pip, shares the courtyard gate and compact status UI, and introduces no new playable map, currency, shop, building upgrade or mid-trip choice. The bounded implementation and reversible prototype values are recorded in [Blueprint §5.3](Raccoon_Row_Development_Blueprint.md#53-scavenging-and-automatic-dispatch) and [ApartmentBacklot.md](ApartmentBacklot.md). Two distinct concurrent manual trips are included; automatic repeat dispatch and the remaining Milestone 2 content are deferred. Local verification does not authorize publication or establish physical-device acceptance.

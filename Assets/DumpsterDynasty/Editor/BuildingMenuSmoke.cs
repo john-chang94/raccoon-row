@@ -218,8 +218,10 @@ public static class BuildingMenuSmoke
         {
             CourtyardView.EvaluateProjectedSortingPose(center, 0, age, out original, out bool held);
             CourtyardView.EvaluateProjectedSortingPose(center, 0, age, out flipped, out bool heldFlip, true);
-            Require(Mathf.Abs(original.x + flipped.x - 2 * anchor.x) < .001f && original.y == flipped.y && held == heldFlip,
-                "Sort prop contact or timing failed horizontal reflection.");
+            Vector2 stance = CourtyardProjection.ToScreen(CourtyardModel.SortApproach(sort)) / CourtyardProjection.ActorScale;
+            Vector2 paw = CourtyardView.EvaluateSortingArm(stance, flipped / CourtyardProjection.ActorScale, age, heldFlip, out Vector2 shoulder, out _, true);
+            Require(held == heldFlip && Vector2.Distance(paw, shoulder) < 16 && (!heldFlip || Vector2.Distance(paw * CourtyardProjection.ActorScale, flipped) < .001f),
+                "Mirrored station lost its reachable near-edge contact or transfer timing.");
         }
         Debug.Log("RR_BUILDING_ART_PASS mirrored plaque, cookie contact and sorting prop at all interaction phases");
     }

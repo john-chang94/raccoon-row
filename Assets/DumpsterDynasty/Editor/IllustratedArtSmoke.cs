@@ -20,7 +20,7 @@ namespace DumpsterDynasty.Editor
             {
                 foreach (string name in new[] { "ProjectedFurnishings", "ProjectedScenery", "UiSurfaces", "UiIcons", "FlatGateAtlas", "UiWordmark",
                     "ResidentPortraitGreen", "ResidentPortraitOrange", "ResidentPortraitPip",
-                    "ResidentPoses", "GreenResidentGestures", "OrangeResidentGestures", "PipResidentGestures", "SortingLimbs" })
+                    "ResidentPoses", "GreenResidentGestures", "OrangeResidentGestures", "PipResidentGestures", "SortingLimbs", "NestOccluders" })
                 {
                     var document = XDocument.Load("Docs/Art/" + name + ".svg");
                     foreach (var element in document.Descendants())
@@ -41,6 +41,7 @@ namespace DumpsterDynasty.Editor
                 CheckTexture("RaccoonRowOrangeInteraction", 1024, 768, TextureWrapMode.Clamp, TextureImporterNPOTScale.ToNearest);
                 CheckTexture("RaccoonRowPipInteraction", 1024, 768, TextureWrapMode.Clamp, TextureImporterNPOTScale.ToNearest);
                 CheckTexture("RaccoonRowSortingLimbs", 512, 256);
+                CheckTexture("RaccoonRowNestOccluders", 2048, 512);
                 var icons = new Texture2D(2, 2, TextureFormat.RGBA32, false);
                 Require(icons.LoadImage(File.ReadAllBytes("Assets/DumpsterDynasty/Resources/RaccoonRowUiIcons.png")), "Cannot decode UI atlas.");
                 var pixels = icons.GetPixels32();

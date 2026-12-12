@@ -6,13 +6,13 @@ The [December 2 blueprint](Raccoon_Row_Development_Blueprint.md) is the consolid
 
 - One full-bleed courtyard at the accepted elevated three-quarter angle, with a wooded buffer between the yard and city. Preserve the scenery, approved raccoons, grid and working interaction anchors. Follow the [geometry guide](Art/ProjectedCourtyard.md) and [art reference hierarchy](References/README.md).
 - Two autonomous, mechanically equivalent starting residents. Start with the fixed Nest Pile, place and freely relocate the Snack Stash, and unlock the optional Sort Station after recruiting Pip. Three structure families, one Nest upgrade and a maximum of three residents in this flow.
-- One repeatable Back Alley destination with one resident and one active trip. Physical gate departure and return, compact in-yard status, locked haul, first Blue Bottle Cap and a durable New indicator. No separate active scavenging screen, role bonuses or Shinies.
+- The original gate has one repeatable Back Alley destination. The approved December 12 local continuation below adds Apartment Backlot and two distinct concurrent trips, with no separate active scavenging screen, role bonuses or Shinies.
 - Food and Scrap. The first haul makes Nest/Pip growth possible through ordinary play. Build costs, the 12-second timer, the 80/20 haul and away rate/cap are prototype fixtures.
 - Versioned local saves, previous-valid backup, a durable away receipt and one-time settlement of already dispatched trips; ordinary Play Mode remains disposable.
 
 ## Confirmed direction beyond this gate
 
-Keep settlement growth and autonomous life equally important. Recover the original naming data and the intended playful tap, pickup, drag and drop experience for free residents. Expand toward destination selection with automatic resident assignment, concurrent visible gate trips, connected pannable areas and cosmetic-only purchases. These are design directions for later milestones. Automatic repeat dispatch policy, extra building and collection counts, cosmetics ownership, navigation and economy tuning are open. The four style references do not lock their illustrated controls, building stages or quantities.
+Keep settlement growth and autonomous life equally important. Recover the original naming data and the intended playful tap, pickup, drag and drop experience for free residents. The December 12 continuation implements destination selection with automatic resident assignment and concurrent visible gate trips. Connected pannable areas and cosmetic-only purchases remain later design directions. Automatic repeat dispatch policy, extra building and collection counts, cosmetics ownership, navigation and economy tuning are open. The four style references do not lock their illustrated controls, building stages or quantities.
 
 ## Acceptance and remaining evidence
 
@@ -30,3 +30,13 @@ The accepted art, animation and outfit work is included in the authorized public
 ## December 11 saved-courtyard continuity continuation
 
 The verified local checkpoint closes a reproduced startup overwrite of unsupported/unreadable saves, adds non-destructive Retry, and verifies legacy save/return continuity through the normal entry point. See [Save continuity](SaveContinuity.md) for classification, evidence and limits. No new gameplay content, balance tuning, gesture timing, commit/push or distribution is part of this continuation.
+
+## December 12 progression-contract continuation
+
+The independently reviewed local Sort/Nest correction is preserved as the baseline in a separate candidate, `~/Developer/Raccoon Row Review/2026-12-12-progression-contract` on `codex/progression-contract-20261212`. The [balance contract](BalanceContract.md) selectively reconciles the parked Back Alley data extraction into current save/outfit code: unchanged fixture values and unlocks, explicit historical v1/v2 rewards/timers, and one shared 4 KiB read/write bound after a reproduced oversized-write defect. No snapshot fields or version change, additional content, economy tuning, roster expansion or publication. The older parked worktree and the accepted Sort/Nest worktree remain unchanged. Current behavior versus future design dependencies is documented in that contract.
+
+The actual portrait progression run also exposed an inherited Nest route handoff stall at a clear outer corner. Its [small, separately reviewable correction](NestDispatchBoundary.md) keeps nook-only bedding clearance inside the unchanged outer Nest boundary. The exact accepted baseline reproduces the failure; no art, save-layout or input change accompanies the correction.
+
+## December 12 Apartment Backlot continuation
+
+John approved the [bounded second-destination increment](ApartmentBacklot.md). It starts from the independently verified progression-contract candidate in a separately restorable worktree, `~/Developer/Raccoon Row Review/2026-12-12-apartment-backlot`, branch `codex/apartment-backlot-20261212`. Apartment Backlot unlocks after Pip, uses the same courtyard gate, and adds one optional first-return numbered clothespin. Two different destinations may run concurrently with distinct automatically chosen residents, compact per-trip status and durable attributed returns. The original Back Alley/growth costs and rewards remain unchanged. Backlot's 24-second, 80/20 two/three-Scrap table is a reversible prototype. Explicit v3 mission/find state migrates historical v1/v2 saves and retains the shared 4 KiB read/write bound with canonical readback before primary replacement. No new area, building upgrade, shop, currency, auto-repeat or distribution. Original review and parked worktrees remain unchanged; physical acceptance remains separate.

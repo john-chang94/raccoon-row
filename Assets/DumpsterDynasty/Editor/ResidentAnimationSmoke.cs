@@ -171,6 +171,6 @@ public static class ResidentAnimationSmoke
                 Require(Mathf.Abs(lean.y)<.001f && Mathf.Abs(lean.x)<=9.001f,"Sort moved planted pose datum."); samples++;
             }
         }
-        Debug.Log("RR_RIGID_SORT_PASS "+samples+" contact samples; both near/far transfers and saved facings; fixed 14/14-unit limbs; planted datum");
+        Debug.Log("RR_RIGID_SORT_PASS "+samples+" contact samples; both near/far transfers and saved facings; compact 8/8-unit limbs; planted datum");
     }
 }

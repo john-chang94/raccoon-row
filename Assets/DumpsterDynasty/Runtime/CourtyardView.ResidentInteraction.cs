@@ -102,7 +102,7 @@ namespace DumpsterDynasty
         }
 
         private bool ResidentGestureInterrupted(int touchCount) =>
-            buildOpen || collectionOpen || Model.IsPlacing || selectedBuilding != BuildingSelection.None || buildingPointerActive || touchCount > 1;
+            buildOpen || collectionOpen || destinationsOpen || returnsOpen || Model.IsPlacing || selectedBuilding != BuildingSelection.None || buildingPointerActive || touchCount > 1;
 
         private static Vector2 ScreenToResidentCanvas(Vector2 point) =>
             ResidentCanvasPoint(point, new Vector2(Screen.width, Screen.height), Screen.safeArea);
@@ -125,7 +125,7 @@ namespace DumpsterDynasty
             float depth = float.NegativeInfinity;
             for (int slot = 0; slot < Model.CrewCount; slot++)
             {
-                if (slot == Model.TravelSlot && !Model.ShowTraveler) continue;
+                if (!Model.IsResidentVisible(slot)) continue;
                 Vector2 foot = CourtyardProjection.ToScreen(Model.ResidentAt(slot).Position);
                 if (foot.y >= depth && new Rect(foot.x - 22, foot.y - 45, 44, 46).Contains(point))
                 {
