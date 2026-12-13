@@ -48,8 +48,7 @@ namespace DumpsterDynasty
         private static readonly string SortCostText = $"{CourtyardModel.SortCost} scrap";
         private static readonly string RecruitedStatus = $"{CourtyardModel.RecruitName} joined the yard";
         private int hudScrap = -1, hudFood = -1, hudCrew = -1, hudCapacity = -1;
-        private int hudSorted = -1, hudTripScrap = -1, hudSeconds = -1;
-        private long hudReturnScrap = -1;
+        private int hudSorted = -1;
         private bool hudFoundCap, hudReturnFoundCap, repainting;
         private string crewText, sortedText, tripText, countdownText, awayIncomeText;
 
@@ -153,7 +152,9 @@ namespace DumpsterDynasty
 
         private void Update()
         {
-            if (paused || SaveLoadBlocked) return;
+            if (paused) return;
+            UpdateCourtyardPointer();
+            if (SaveLoadBlocked) return;
             UpdateBuildingPointer();
             UpdatePlacementPointer();
             UpdateResidentPointer();
@@ -171,7 +172,7 @@ namespace DumpsterDynasty
 
         private void OnApplicationPause(bool isPaused)
         {
-            if (isPaused) { CancelResidentGesture(); CancelPlacementPointer(); CancelBuildingPointer(); }
+            if (isPaused) CancelAllPointers();
             if (SaveLoadBlocked || saveStore == null || Model == null || paused == isPaused) return;
             long now = System.DateTime.UtcNow.Ticks;
             paused = isPaused;
@@ -238,13 +239,7 @@ namespace DumpsterDynasty
                 out float scale, out Vector2 offset);
             if (scale <= 0f) return;
             float left = offset.x, top = offset.y;
-            // Capture the physical GUI point before applying the safe-area canvas transform.
-            Vector2 buildingPoint = (Event.current.mousePosition - offset) / scale;
-            if (!SaveLoadBlocked)
-            {
-                if (!Model.IsPlacing) HandleBuildingMouse(buildingPoint);
-                HandleResidentMouse(buildingPoint);
-            }
+            inputButtons.Clear();
             Matrix4x4 previous = GUI.matrix;
             GUI.matrix = Matrix4x4.TRS(new Vector3(left, top, 0), Quaternion.identity, new Vector3(scale, scale, 1));
             repainting = Event.current.type == EventType.Repaint;
@@ -258,8 +253,7 @@ namespace DumpsterDynasty
                 GUI.EndGroup(); GUI.matrix = previous;
                 return;
             }
-            if (Model.IsPlacing) HandlePlacementMouse();
-            // Keep interactive IMGUI controls on every event pass; decorative drawing needs only Repaint.
+            // Refresh interactive hit regions on every GUI pass; decorative drawing needs only Repaint.
             if (repainting) DrawBuildingShadows();
             if (repainting && (Model.IsPlacing || buildOpen)) DrawPlacementGrid();
             if (repainting)
@@ -722,6 +716,8 @@ namespace DumpsterDynasty
                 if (Model.UsesSharedBody(slot)) attachments.DrawOutfit(host, Model.OutfitAt(slot), sleeping ? "rest" : "eat", projectedFacesLeft[slot]);
                 else attachments.Draw(host, residentPoses, ResidentUv(ResidentPoseCell(slot, sleeping)), ClipFor(slot), sleeping ? "rest" : "eat", false);
             }
+            else if (!traveling && raccoon.Activity == CourtyardModel.Activity.InspectKeepsake)
+                DrawKeepsake(raccoon, slot);
             else if (sorting)
                 DrawSorter(raccoon, slot, portrait);
             else if (residentPoses != null)
@@ -766,10 +762,10 @@ namespace DumpsterDynasty
         {
             bool previous = GUI.enabled;
             GUI.enabled = previous && enabled;
-            bool clicked = GUI.Button(rect, GUIContent.none, GUIStyle.none);
+            bool clicked = PointerButton(rect, label, GUI.enabled);
             GUI.enabled = previous;
             if (!repainting) return clicked;
-            bool hovered = enabled && rect.Contains(Event.current.mousePosition);
+            bool hovered = enabled && rect.Contains(ScreenToResidentCanvas(pointer.Position));
             DrawUiSurface(rect, !enabled ? 3 : primary ? (hovered ? 5 : 2) : (hovered ? 4 : 1));
 
             if (detail != null && icon == YardIcon.None)

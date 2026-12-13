@@ -75,7 +75,7 @@ namespace DumpsterDynasty
             return true;
         }
         private bool Eligible(int slot) => !IsTraveling(slot) && slot != interactionSlot &&
-            (crew[slot].Activity == Activity.Roam || crew[slot].Activity == Activity.Rest || crew[slot].Activity == Activity.WalkToNest);
+            (crew[slot].Activity == Activity.Roam || crew[slot].Activity == Activity.InspectKeepsake || crew[slot].Activity == Activity.Rest || crew[slot].Activity == Activity.WalkToNest);
         private int FindTraveler()
         {
             for(int offset=0;offset<CrewCount;offset++) { int slot=(nextTravelSlot+offset)%CrewCount; if(Eligible(slot)) return slot; }
@@ -92,6 +92,7 @@ namespace DumpsterDynasty
             if(!CanStartDestination(id)) return false;
             var definition=CourtyardBalance.Destination(id); int slot=FindTraveler();
             int reward=definition.RollScrap(roll()); // Lock before changing reservations/state.
+            StopKeepsake(slot);
             trips[DestinationIndex(id)] = new Trip { Id=nextMissionId++, DestinationId=id, ResidentSlot=slot,
                 Stage=TripStage.Departing, Remaining=definition.Seconds, Scrap=reward, routeIndex=GateApproach,
                 startedUtcTicks=DateTime.UtcNow.Ticks, findId=id==CourtyardBalance.BackAlley.Id ?
@@ -100,17 +101,20 @@ namespace DumpsterDynasty
             ProgressRevision++; return true;
         }
         private const float GateApproachDistance=27f, GateSwingSeconds=.3f, TripWalkSpeed=90f;
-        // Only one resident crosses the narrow gate at a time; both timers remain independent.
+        // Keep the active passage until its traveler clears the inside approach.
+        // An older mission becoming due must not preempt somebody already crossing.
+        // This is transient movement state; trip timers/rewards remain independent.
+        private Trip gateReservation;
+        private bool NeedsGate(Trip trip) => trip != null && trip.Stage != TripStage.Scavenging &&
+            (trip.routeIndex == GateCrossing ||
+             Vector2.Distance(crew[trip.ResidentSlot].Position, CourtyardNavigation.GateMouth) < GateApproachDistance + 2);
         private Trip GateOwner()
         {
+            if (NeedsGate(gateReservation) && Array.IndexOf(trips, gateReservation) >= 0)
+                return gateReservation;
             Trip owner=null;
             foreach(var t in trips)
-            {
-                if(t==null || t.Stage==TripStage.Scavenging) continue;
-                bool near=t.routeIndex==GateCrossing ||
-                    Vector2.Distance(crew[t.ResidentSlot].Position,CourtyardNavigation.GateMouth)<GateApproachDistance+2;
-                if(near && (owner==null || t.Id<owner.Id)) owner=t;
-            }
+                if(NeedsGate(t) && (owner==null || t.Id<owner.Id)) owner=t;
             return owner;
         }
         public float GateOpening
@@ -134,7 +138,12 @@ namespace DumpsterDynasty
         public bool GateOpen => GateOpening >= 1f && GateOwner()!=null;
         private void TickTrips(float step)
         {
-            foreach(var trip in trips) if(trip!=null) TickTrip(trip,step);
+            foreach(var trip in trips) if(trip!=null)
+            {
+                gateReservation = GateOwner();
+                TickTrip(trip,step);
+            }
+            gateReservation = GateOwner();
         }
         private void TickTrip(Trip t,float step)
         {
@@ -179,7 +188,9 @@ namespace DumpsterDynasty
             if(receipt==null) { receipt=new TripReceipt { destinationId=t.DestinationId,residentId=residentId }; receipts.Add(receipt); }
             receipt.scrap=AddCapped(receipt.scrap,t.Scrap); receipt.count=AddCapped(receipt.count,1); receipt.lastMissionId=t.Id;
             if(find!="") receipt.findId=find;
-            SetActivity(crew[t.ResidentSlot],Activity.Roam); trips[DestinationIndex(t.DestinationId)]=null; ProgressRevision++;
+            SetActivity(crew[t.ResidentSlot],Activity.Roam); trips[DestinationIndex(t.DestinationId)]=null;
+            if (gateReservation == t) gateReservation = null;
+            ProgressRevision++;
         }
         public void ApplyAwayProgress(double seconds)
         {

@@ -5,11 +5,10 @@ namespace DumpsterDynasty
     public sealed partial class CourtyardView
     {
         private Vector2Int previewCell;
-        private bool placementPreviewActive, placementDragging, placementIgnoreMouse, placementOverUi;
+        private bool placementPreviewActive, placementDragging, placementOverUi;
         private int placementPointer;
         private Texture2D placementGridTexture, placementFootprintTexture;
         private int gridStash = int.MinValue, gridSort = int.MinValue;
-        private int placementMouseControl;
 
         // Cache the overlay in canvas space. Transforming GUI.matrix inside a clip group
         // clips world coordinates before projection and silently cuts off the foreground.
@@ -64,27 +63,7 @@ namespace DumpsterDynasty
             if (placementFootprintTexture != null) Destroy(placementFootprintTexture);
         }
 
-        private void HandlePlacementMouse()
-        {
-            Event current = Event.current;
-            int control = GUIUtility.GetControlID(FocusType.Passive);
-            if (Input.touchCount > 0 || placementIgnoreMouse) return;
-            if (current.type == EventType.MouseDown && current.button == 0 && !PlacementInputBlocked(current.mousePosition))
-            {
-                placementMouseControl = control;
-                GUIUtility.hotControl = control;
-                ProcessPlacementPointer(MousePointer, current.mousePosition, TouchPhase.Began);
-                current.Use();
-            }
-            else if (GUIUtility.hotControl == placementMouseControl && placementDragging &&
-                (current.type == EventType.MouseDrag || current.type == EventType.MouseUp))
-            {
-                bool released = current.type == EventType.MouseUp;
-                ProcessPlacementPointer(MousePointer, current.mousePosition, released ? TouchPhase.Ended : TouchPhase.Moved);
-                if (released) GUIUtility.hotControl = 0;
-                current.Use();
-            }
-        }
+
         private bool MovingBuilding => Model.Placement == CourtyardModel.PlacementMode.MoveStash ||
             Model.Placement == CourtyardModel.PlacementMode.MoveSort;
         private CourtyardGrid.Building PlacementBuilding => Model.Placement == CourtyardModel.PlacementMode.BuildSort ||
@@ -114,12 +93,7 @@ namespace DumpsterDynasty
             CancelPlacementPointer();
         }
 
-        private void CancelPlacementPointer()
-        {
-            placementDragging = false;
-            if (placementMouseControl != 0 && GUIUtility.hotControl == placementMouseControl) GUIUtility.hotControl = 0;
-            placementMouseControl = 0;
-        }
+        private void CancelPlacementPointer() { placementDragging = false; }
 
         private bool PlacementInputBlocked(Vector2 point) => !new Rect(0, 164, 360, 340).Contains(point);
 
@@ -127,25 +101,9 @@ namespace DumpsterDynasty
         {
             if (!Model.IsPlacing) { EndPlacementPreview(); return; }
             if (!placementPreviewActive) BeginPlacementPreview();
-            if (Input.touchCount > 1)
-            {
-                CancelPlacementPointer();
-                placementIgnoreMouse = true;
-                return;
-            }
-            if (Input.touchCount == 1)
-            {
-                placementIgnoreMouse = true;
-                Touch touch = Input.GetTouch(0);
-                ProcessPlacementPointer(touch.fingerId, ScreenToResidentCanvas(touch.position), touch.phase);
-                return;
-            }
-            if (placementIgnoreMouse)
-            {
-                if (placementPointer != MousePointer) CancelPlacementPointer();
-                if (!Input.GetMouseButton(0)) placementIgnoreMouse = false;
-                return;
-            }
+            if (pointer.Count == 1 && !uiPointerOwned)
+                ProcessPlacementPointer(pointer.Id, ScreenToResidentCanvas(pointer.Position), pointer.Phase);
+            else CancelPlacementPointer();
         }
 
         private void ProcessPlacementPointer(int id, Vector2 point, TouchPhase phase)

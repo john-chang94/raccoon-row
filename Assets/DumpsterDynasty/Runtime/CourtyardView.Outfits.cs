@@ -44,7 +44,7 @@ namespace DumpsterDynasty
                 float x = 24 + slot * 106;
                 var outfit = Model.OutfitAt(slot);
                 var card = new Rect(x, 275, 100, 93);
-                if (GUI.Button(card, GUIContent.none, GUIStyle.none)) OpenRosterResident(slot);
+                if (PointerButton(card, "resident-" + slot, true)) OpenRosterResident(slot);
                 if (repainting) {
                     DrawUiSurface(card, rosterSlot == slot ? 4 : 1);
                     DrawOutfitPortrait(new Rect(x + 22, 278, 54, 58), slot, outfit);

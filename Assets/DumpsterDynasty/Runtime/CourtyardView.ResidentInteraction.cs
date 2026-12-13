@@ -6,7 +6,6 @@ namespace DumpsterDynasty
     {
         private enum ResidentGesture { None, Pressed, Tap, Held, Drop }
 
-        private const int MousePointer = -1;
         private const float HoldSeconds = .35f;
         private const float TapSlop = 14f;
         // Original Scout: two gasp frames at 1 fps; release is three grumpy + two sigh
@@ -20,10 +19,9 @@ namespace DumpsterDynasty
         private int gestureSlot = -1;
         private readonly int[] previousTap = { -1, -1, -1 };
         private ResidentGesture residentGesture;
-        private int residentPointer, residentMouseControl;
-        private Vector2 residentMousePoint;
+        private int residentPointer;
         private int tapFrame = -1;
-        private bool residentFacesLeft, ignoreMouseUntilUp;
+        private bool residentFacesLeft;
         private float residentGestureStart, blockedDropUntil;
         private Vector2 residentPress, residentGroundOffset, residentGround;
 
@@ -31,36 +29,11 @@ namespace DumpsterDynasty
         {
             float now = Time.unscaledTime;
             AdvanceResidentReaction(now);
-
-            if (ResidentGestureInterrupted(Input.touchCount))
-            {
+            if (ResidentGestureInterrupted(pointer.Count)) { CancelResidentGesture(); return; }
+            if (pointer.Count == 1 && !uiPointerOwned)
+                ProcessResidentPointer(pointer.Id, ScreenToResidentCanvas(pointer.Position), pointer.Phase, now);
+            else if (residentGesture == ResidentGesture.Pressed || residentGesture == ResidentGesture.Held)
                 CancelResidentGesture();
-                ignoreMouseUntilUp |= Input.touchCount > 0;
-                return;
-            }
-
-            if (Input.touchCount == 1)
-            {
-                ignoreMouseUntilUp = true;
-                Touch touch = Input.GetTouch(0);
-                ProcessResidentPointer(touch.fingerId, ScreenToResidentCanvas(touch.position), touch.phase, now);
-                return;
-            }
-
-            if (ignoreMouseUntilUp)
-            {
-                // Touch-to-mouse emulation remains enabled for the existing IMGUI buttons.
-                if (residentPointer != MousePointer &&
-                    (residentGesture == ResidentGesture.Pressed || residentGesture == ResidentGesture.Held))
-                    CancelResidentGesture();
-                if (!Input.GetMouseButton(0)) ignoreMouseUntilUp = false;
-                return;
-            }
-
-            // Window events use the same canvas coordinates as buildings/placement. Legacy
-            // Input.mousePosition can disagree in a scaled or remote editor Game view.
-            if (residentMouseControl != 0)
-                ProcessResidentPointer(MousePointer, residentMousePoint, TouchPhase.Stationary, now);
         }
 
         private void AdvanceResidentReaction(float now)
@@ -70,36 +43,7 @@ namespace DumpsterDynasty
                 CancelResidentGesture();
         }
 
-        private void ReleaseResidentMouse()
-        {
-            if (residentMouseControl != 0 && GUIUtility.hotControl == residentMouseControl) GUIUtility.hotControl = 0;
-            residentMouseControl = 0;
-        }
 
-        private void HandleResidentMouse(Vector2 point)
-        {
-            Event e = Event.current;
-            int control = GUIUtility.GetControlID(FocusType.Passive);
-            if (Input.touchCount > 0 || ignoreMouseUntilUp || ResidentGestureInterrupted(Input.touchCount)) return;
-            if (e.type == EventType.MouseDown && e.button == 0)
-            {
-                ProcessResidentPointer(MousePointer, point, TouchPhase.Began, Time.unscaledTime);
-                if (residentGesture != ResidentGesture.Pressed) return;
-                residentMousePoint = point;
-                residentMouseControl = control;
-                GUIUtility.hotControl = control;
-                e.Use();
-            }
-            else if (residentMouseControl != 0 && GUIUtility.hotControl == residentMouseControl &&
-                (e.type == EventType.MouseDrag || e.type == EventType.MouseUp))
-            {
-                residentMousePoint = point;
-                bool released = e.type == EventType.MouseUp;
-                ProcessResidentPointer(MousePointer, point, released ? TouchPhase.Ended : TouchPhase.Moved, Time.unscaledTime);
-                if (released) ReleaseResidentMouse();
-                e.Use();
-            }
-        }
 
         private bool ResidentGestureInterrupted(int touchCount) =>
             buildOpen || collectionOpen || destinationsOpen || returnsOpen || Model.IsPlacing || selectedBuilding != BuildingSelection.None || buildingPointerActive || touchCount > 1;
@@ -206,14 +150,13 @@ namespace DumpsterDynasty
 
         private void OnApplicationFocus(bool focused)
         {
-            if (!focused) { CancelResidentGesture(); CancelPlacementPointer(); CancelBuildingPointer(); }
+            if (!focused) CancelAllPointers();
         }
 
-        private void OnDisable() { CancelResidentGesture(); CancelPlacementPointer(); CancelBuildingPointer(); }
+        private void OnDisable() { CancelAllPointers(); pointer.Disable(); }
 
         private void CancelResidentGesture()
         {
-            ReleaseResidentMouse();
             blockedDropUntil = 0f;
             Model?.EndResidentInteraction();
             residentGesture = ResidentGesture.None;

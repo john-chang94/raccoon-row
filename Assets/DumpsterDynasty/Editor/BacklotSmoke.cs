@@ -32,10 +32,23 @@ public static class BacklotSmoke
             string[] args=Environment.GetCommandLineArgs();int index=Array.IndexOf(args,"-rr-backlot-evidence");
             Check(Application.isBatchMode&&index>=0,"Provide isolated batch -rr-backlot-evidence");root=args[index+1];
             Check(!Directory.Exists(root)||Directory.GetFileSystemEntries(root).Length==0,"Fresh evidence directory required");Directory.CreateDirectory(root);
-            Definitions();Concurrent();Simultaneous();LiveRoutes();Ownership();CorruptionAndSize();
+            Definitions();Concurrent();Simultaneous();LiveRoutes();Ownership();CorruptionAndSize();ReceiptPresentation();
             Debug.Log("RR_BACKLOT_PASS destinations, concurrent reservations, staggered/overlapping live and away settlements, v3 readback, legacy isolation, explicit finds, bare Pip, routes and bounded receipts");EditorApplication.Exit(0);
         }
         catch(Exception e){Debug.LogException(e);EditorApplication.Exit(1);}
+    }
+    static void ReceiptPresentation()
+    {
+        var method=typeof(CourtyardView).GetMethod("ReceiptReward",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static);
+        foreach(var id in new[]{CourtyardBalance.FirstFindId,CourtyardBalance.ClothespinId,""})
+        {
+            var r=new TripReceipt{residentId="resident-3",destinationId=id==CourtyardBalance.ClothespinId?CourtyardBalance.BacklotId:"back_alley",scrap=4,count=2,findId=id,lastMissionId=5};
+            string before=JsonUtility.ToJson(r),label=(string)method.Invoke(null,new object[]{r});
+            Check(label.Contains("+4 Scrap")&&JsonUtility.ToJson(r)==before,"Receipt presentation changed paid data");
+            Check(id==""?label.Contains("2 returns"):label.Contains(id==CourtyardBalance.ClothespinId?CourtyardBalance.ClothespinName:CourtyardBalance.FirstFindName),"Named discovery or count missing from receipt");
+            Check(!label.Contains("new find"),"Receipt requires guessing which find returned");
+        }
+        Debug.Log("RR_RECEIPT_READABILITY_PASS named Cap/Clothespin and repeat-return amount/count, presentation never changes paid receipt");
     }
     static void Definitions()
     {

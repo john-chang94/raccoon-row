@@ -40,3 +40,19 @@ The actual portrait progression run also exposed an inherited Nest route handoff
 ## December 12 Apartment Backlot continuation
 
 John approved the [bounded second-destination increment](ApartmentBacklot.md). It starts from the independently verified progression-contract candidate in a separately restorable worktree, `~/Developer/Raccoon Row Review/2026-12-12-apartment-backlot`, branch `codex/apartment-backlot-20261212`. Apartment Backlot unlocks after Pip, uses the same courtyard gate, and adds one optional first-return numbered clothespin. Two different destinations may run concurrently with distinct automatically chosen residents, compact per-trip status and durable attributed returns. The original Back Alley/growth costs and rewards remain unchanged. Backlot's 24-second, 80/20 two/three-Scrap table is a reversible prototype. Explicit v3 mission/find state migrates historical v1/v2 saves and retains the shared 4 KiB read/write bound with canonical readback before primary replacement. No new area, building upgrade, shop, currency, auto-repeat or distribution. Original review and parked worktrees remain unchanged; physical acceptance remains separate.
+
+## December 12 first-playable feedback continuation
+
+The local [readability and feedback checkpoint](FirstPlayableFeedback.md) names each keepsake in its attributed return row, distinguishes settled returns from active trip cards, and aligns existing panel slices at compact portrait scales. The original audio implementation and all 26 clips were inventoried read-only; clip rights remain unestablished, so integration is deferred with a specific small cue/settings plan. An isolated actual v2-reader → v3 → protected old-reader → v3 fixture verifies that continuing in the new version cannot be silently overwritten by the old reader. No gameplay, balance, save schema, artwork, accessory dimensions or input timing changes.
+
+## December 12 activity-anchor continuation
+
+After independent acceptance of the feedback checkpoint, the bounded [activity-anchor lifecycle audit](ActivityAnchors.md) preserves working Nest, Snack Stash and Sort reservations and adds reproducible move/upgrade/dispatch/drop/reload coverage. A reproduced gate preemption during overlapping returns is corrected with a transient passage reservation; existing route geometry, timers, rewards and v3 saves remain unchanged. No new leisure activity, furnishing, resident or upgrade is implemented. The next content recommendation is recorded separately from approval.
+
+## December 12 keepsake curiosity continuation
+
+John approved the bounded [Numbered Clothespin leisure beat](KeepsakeCuriosity.md) after the activity-anchor checkpoint. It uses existing approved artwork and transient session state, leaves the resident available for immediate dispatch/pickup, and adds no furnishing, progression, ownership or save schema. The separately reviewed [Unity deprecation investigation](UnityInputDeprecation.md) identifies the actual active editor's Input Manager startup notice; input-backend migration is deferred to a dedicated native-input checkpoint rather than changing settings during leisure work.
+
+## December 12 Input System reliability continuation
+
+After acceptance of the keepsake/CS0414 checkpoint, the authorized [Input System migration](InputSystemMigration.md) replaces the shipped pointer sources and existing button input together in a separate candidate. Unity 6000.3.15f1 is unchanged; Input System 1.20.2 is pinned and the new backend is exclusive. No artwork, mechanics, timings, save schema or progression changes. John's active editor and earlier accepted worktrees remain unchanged; native/synthetic/physical evidence is distinguished in the checkpoint report.

@@ -130,7 +130,7 @@ public sealed class AnimationInputObserver : MonoBehaviour
         int frame=state=="Held"||state=="Drop"||state=="Tap"?(int)typeof(CourtyardView).GetMethod("ResidentFrame",Private).Invoke(view,new object[]{Time.unscaledTime}):-1;
         string current=slot+" "+state+" frame="+frame;if(current==previous)return;previous=current;
         string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Personal),"Library/Logs/RaccoonRow-animation-20261211/input");Directory.CreateDirectory(root);
-        string entry=DateTime.UtcNow.ToString("o")+" "+current+" touches="+Input.touchCount+" mouse="+Input.GetMouseButton(0);
+        string entry=DateTime.UtcNow.ToString("o")+" "+current;
         File.AppendAllText(Path.Combine(root,"events.log"),entry+"\n");Debug.Log("RR_INPUT_REVIEW "+entry);
         if(frame>=0)StartCoroutine(Capture(Path.Combine(root,DateTime.UtcNow.Ticks+"-"+(count++).ToString("D3")+"-"+slot+"-"+state+"-"+frame+".png")));
     }

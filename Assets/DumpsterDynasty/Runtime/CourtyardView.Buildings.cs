@@ -6,9 +6,9 @@ namespace DumpsterDynasty
     {
         private enum BuildingSelection { None, Nest, Stash, Sort }
         private BuildingSelection selectedBuilding, pressedBuilding;
-        private bool buildingPointerActive, buildingIgnoreMouse, buildingDismissPointer, buildingTapEligible, buildingConsumeMouse;
+        private bool buildingPointerActive, buildingDismissPointer, buildingTapEligible;
         private static readonly Rect BuildingMenuRect = new Rect(14, 540, 332, 84);
-        private int buildingPointer, buildingMouseControl;
+        private int buildingPointer;
         private Vector2 buildingPress;
 
         private static string BuildingName(BuildingSelection building) => building == BuildingSelection.Stash ? "Snack Stash" :
@@ -146,7 +146,6 @@ namespace DumpsterDynasty
                     // Own the entire outside gesture, even over HUD, residents, another building,
                     // or beyond the safe-area canvas. Dismiss only; never pass it through.
                     if (BuildingMenuRect.Contains(point)) return;
-                    if (id != MousePointer) buildingConsumeMouse = true;
                     pressedBuilding = BuildingSelection.None;
                 }
                 else
@@ -176,59 +175,15 @@ namespace DumpsterDynasty
             else if (BuildingAtPointer(point) == selection) SelectBuilding(selection);
         }
 
-        private void CancelBuildingPointer()
-        {
-            buildingPointerActive = false;
-            if (buildingMouseControl != 0 && GUIUtility.hotControl == buildingMouseControl) GUIUtility.hotControl = 0;
-            buildingMouseControl = 0;
-        }
+        private void CancelBuildingPointer() { buildingPointerActive = false; }
 
         private void UpdateBuildingPointer()
         {
-            if (Model.IsPlacing || collectionOpen || destinationsOpen || returnsOpen || Input.touchCount > 1)
-            {
-                CancelBuildingPointer();
-                buildingIgnoreMouse |= Input.touchCount > 0;
-                return;
-            }
-            if (Input.touchCount == 1)
-            {
-                buildingIgnoreMouse = true;
-                Touch t = Input.GetTouch(0);
-                ProcessBuildingPointer(t.fingerId, ScreenToResidentCanvas(t.position), t.phase);
-            }
-            else if (buildingIgnoreMouse)
-            {
-                if (buildingPointer != MousePointer) CancelBuildingPointer();
-                if (!Input.GetMouseButton(0)) { buildingIgnoreMouse = false; buildingConsumeMouse = false; }
-            }
+            if (Model.IsPlacing || collectionOpen || destinationsOpen || returnsOpen || pointer.Count != 1 || uiPointerOwned)
+            { CancelBuildingPointer(); return; }
+            ProcessBuildingPointer(pointer.Id, ScreenToResidentCanvas(pointer.Position), pointer.Phase);
         }
 
-        private void HandleBuildingMouse(Vector2 point)
-        {
-            Event e = Event.current;
-            int control = GUIUtility.GetControlID(FocusType.Passive);
-            if (buildingConsumeMouse)
-            {
-                if (e.isMouse) e.Use();
-                return;
-            }
-            if (Input.touchCount > 0 || buildingIgnoreMouse) return;
-            if (e.type == EventType.MouseDown && e.button == 0)
-            {
-                ProcessBuildingPointer(MousePointer, point, TouchPhase.Began);
-                if (!buildingPointerActive) return;
-                buildingMouseControl = control;
-                GUIUtility.hotControl = control;
-                e.Use();
-            }
-            else if (buildingMouseControl != 0 && GUIUtility.hotControl == buildingMouseControl &&
-                (e.type == EventType.MouseDrag || e.type == EventType.MouseUp))
-            {
-                ProcessBuildingPointer(MousePointer, point,
-                    e.type == EventType.MouseUp ? TouchPhase.Ended : TouchPhase.Moved);
-                e.Use();
-            }
-        }
+
     }
 }

@@ -119,7 +119,7 @@ public static class ResidentAnimationSmoke
             Position(resident,starts[slot]);hit=CourtyardProjection.ToScreen(starts[slot])-new Vector2(0,22);
             foreach(CourtyardModel.Activity busy in Enum.GetValues(typeof(CourtyardModel.Activity)))
             {
-                if(busy==CourtyardModel.Activity.Roam)continue;
+                if(busy==CourtyardModel.Activity.Roam || busy==CourtyardModel.Activity.InspectKeepsake)continue;
                 Activity(resident,busy);Point(pointer,hit,TouchPhase.Began,now);
                 Require(State=="None","Busy resident accepted gesture: "+slot+" "+busy);
             }
@@ -138,16 +138,10 @@ public static class ResidentAnimationSmoke
         Vector2 overlap=CourtyardProjection.ToScreen(starts[0])-new Vector2(0,22);
         Activity(yard.ResidentAt(2),CourtyardModel.Activity.Rest);Point(1,overlap,TouchPhase.Began,now);Require(State=="None","Tap passed through busy Pip.");
         Activity(yard.ResidentAt(2),CourtyardModel.Activity.Roam);Point(1,overlap,TouchPhase.Began,now);Require(Field<int>("gestureSlot")==2,"Equal-depth priority failed for Pip.");Call("CancelResidentGesture");
-        // A stationary window-event press must progress without polling legacy cursor coordinates.
-        for(int i=0;i<3;i++){Position(yard.ResidentAt(i),starts[i]);Activity(yard.ResidentAt(i),CourtyardModel.Activity.Roam);}
-        Vector2 mouseHit=CourtyardProjection.ToScreen(starts[2])-new Vector2(0,22);
-        Point(-1,mouseHit,TouchPhase.Began,Time.unscaledTime-.4f);
-        typeof(CourtyardView).GetField("residentMouseControl",Private).SetValue(view,123);
-        typeof(CourtyardView).GetField("residentMousePoint",Private).SetValue(view,mouseHit);
-        Call("UpdateResidentPointer");Require(State=="Held","Stationary window mouse press did not mature into hold.");
+        // Device sampling and stationary mouse progression are covered by InputSystemSmoke.
+        Point(-1,overlap,TouchPhase.Began,Time.unscaledTime);
         Call("OnApplicationFocus",false);
-        Require(State=="None"&&Field<int>("residentMouseControl")==0,"Focus loss leaked window mouse ownership.");
-        Debug.Log("RR_WINDOW_MOUSE_PASS stationary hold uses event point; focus loss releases ownership");
+        Require(State=="None","Focus loss leaked pointer ownership.");
         Debug.Log("RR_THREE_RESIDENTS_PASS both facings, 180 taps, all held/drop frames, each busy activity, pointer ownership, blocked landings, transient-save reset, Pip occlusion");
     }
     private static void VerifySort()

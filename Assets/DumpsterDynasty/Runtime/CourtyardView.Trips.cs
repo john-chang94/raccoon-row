@@ -12,6 +12,17 @@ namespace DumpsterDynasty
             int slot=CourtyardModel.ResidentSlot(id);
             return slot<0 ? "Crew" : Model.OutfitAt(slot).name;
         }
+        private static string ReceiptFindName(string id) => id == CourtyardBalance.ClothespinId ? CourtyardBalance.ClothespinName :
+            id == CourtyardBalance.FirstFindId ? CourtyardBalance.FirstFindName : "";
+        private static string ReceiptReward(TripReceipt receipt)
+        {
+            string reward = $"+{receipt.scrap} Scrap";
+            string find = ReceiptFindName(receipt.findId);
+            // Name the keepsake beside its actual traveler. Ownership remains in Collection;
+            // this is an already-paid receipt, never another collect action.
+            return find != "" ? reward + " • " + find :
+                reward + $" • {receipt.count} return{(receipt.count == 1 ? "" : "s")}";
+        }
         private static string TripStatus(CourtyardModel.Trip t) => t.Stage==CourtyardModel.TripStage.Departing ? "Heading out" :
             t.Stage==CourtyardModel.TripStage.Returning ? "Coming home" : $"0:{Mathf.CeilToInt(t.Remaining):00}";
         private void DrawScavenge()
@@ -59,7 +70,7 @@ namespace DumpsterDynasty
             if(repainting)
             {
                 string text=saveIssue?"Couldn't save your progress":recoveredBackup?"Recovered your last backup":
-                    Model.ReturnTrips>0 ? $"{Model.ReturnTrips} trip{(Model.ReturnTrips==1?"":"s")} • +{Model.ReturnScrap} Scrap" : $"While away • +{Model.ReturnScrap} Scrap";
+                    Model.ReturnTrips>0 ? $"{Model.ReturnTrips} return{(Model.ReturnTrips==1?"":"s")} • +{Model.ReturnScrap} Scrap" : $"While away • +{Model.ReturnScrap} Scrap";
                 GUI.Label(new Rect(23,133,249,29),text,small);
                 if(Model.HasUnreadFind && !recoveredBackup && !saveIssue)GUI.Label(new Rect(185,133,84,29),"New find!",detailCentered);
             }
@@ -80,7 +91,7 @@ namespace DumpsterDynasty
                 foreach(var r in Model.ReturnDetails)
                 {
                     GUI.Label(new Rect(25,y,310,18),$"{ResidentName(r.residentId)} • {RouteName(r.destinationId)}",small);
-                    GUI.Label(new Rect(25,y+17,310,18),$"+{r.scrap} Scrap • {r.count} return{(r.count==1?"":"s")}"+(r.findId!=""?" • new find":""),detailCentered);
+                    GUI.Label(new Rect(25,y+17,310,18),ReceiptReward(r),detailCentered);
                     y+=32;
                 }
                 if(Model.ReturnAwayScrap>0)GUI.Label(new Rect(25,517,310,22),$"While away: +{Model.ReturnAwayScrap} Scrap",small);

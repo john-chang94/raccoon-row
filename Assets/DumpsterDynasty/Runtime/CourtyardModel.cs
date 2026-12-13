@@ -120,7 +120,7 @@ namespace DumpsterDynasty
             internal CourtyardNavigation WalkLayout;
             internal Vector2 WalkTarget, NextCorner;
         }
-        public enum Activity { Roam, WalkToStash, PickUpCookie, CarryCookie, EatCookie, WalkToSort, Sort, WalkToNest, Rest }
+        public enum Activity { Roam, WalkToStash, PickUpCookie, CarryCookie, EatCookie, WalkToSort, Sort, WalkToNest, Rest, InspectKeepsake }
 
         private readonly Raccoon[] crew =
         {
@@ -278,11 +278,12 @@ namespace DumpsterDynasty
 
         internal bool CanInteractWithResident(int slot) =>
             interactionSlot < 0 && slot >= 0 && slot < CrewCount && !IsTraveling(slot) &&
-            !IsPlacing && crew[slot].Activity == Activity.Roam;
+            !IsPlacing && (crew[slot].Activity == Activity.Roam || crew[slot].Activity == Activity.InspectKeepsake);
 
         internal bool TryBeginResidentInteraction(int slot)
         {
             if (!CanInteractWithResident(slot)) return false;
+            StopKeepsake(slot);
             interactionSlot = slot;
             return true;
         }
@@ -331,9 +332,16 @@ namespace DumpsterDynasty
         private void TickCrew(int i, float delta)
         {
             Raccoon raccoon = crew[i];
+            TickKeepsakeWait(i, delta);
             raccoon.Age += delta;
+            if ((raccoon.Activity == Activity.Roam || raccoon.Activity == Activity.WalkToNest) &&
+                TryNoticeKeepsake(i)) return;
             switch (raccoon.Activity)
             {
+                case Activity.InspectKeepsake:
+                    if (raccoon.Age >= KeepsakeSeconds || IsPlacing || !KeepsakeRoom(i))
+                        SetActivity(raccoon, Activity.Roam);
+                    break;
                 case Activity.Roam:
                     Vector2 roam = Home(i) + new Vector2(Mathf.Cos(raccoon.Age * 1.1f) * 29, Mathf.Sin(raccoon.Age * 1.3f) * 17);
                     if (roam.x <= 204) roam.y = Mathf.Min(roam.y, 444);
