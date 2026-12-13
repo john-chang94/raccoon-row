@@ -8,6 +8,14 @@ namespace DumpsterDynasty
         private int rosterSlot;
         private ResidentOutfit outfitDraft;
 
+        private void OpenCollection()
+        {
+            // A New badge leads to its find. Seen finds and the player's current tab
+            // remain ordinary Collection navigation; opening never claims a reward.
+            if (Model.HasUnreadFind) collectionCrew = false;
+            OpenRosterResident(0);
+        }
+
         private void OpenRosterResident(int slot)
         {
             rosterSlot = slot;

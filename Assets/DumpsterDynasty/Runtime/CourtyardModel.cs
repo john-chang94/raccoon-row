@@ -157,6 +157,7 @@ namespace DumpsterDynasty
         public bool BeginPlacement()
         {
             if (IsPlacing || StashPlot >= 0 || Scrap < SnackCost) return false;
+            CancelGreeting();
             Placement = PlacementMode.BuildStash;
             return true;
         }
@@ -164,6 +165,7 @@ namespace DumpsterDynasty
         public bool BeginMoveStash()
         {
             if (IsPlacing || StashPlot < 0) return false;
+            CancelGreeting();
             Placement = PlacementMode.MoveStash;
             return true;
         }
@@ -171,6 +173,7 @@ namespace DumpsterDynasty
         public bool BeginMoveSort()
         {
             if (IsPlacing || SortPlot < 0) return false;
+            CancelGreeting();
             Placement = PlacementMode.MoveSort;
             return true;
         }
@@ -178,6 +181,7 @@ namespace DumpsterDynasty
         public bool BeginBuildSort()
         {
             if (IsPlacing || !CanBuildSort) return false;
+            CancelGreeting();
             Placement = PlacementMode.BuildSort;
             return true;
         }
@@ -278,11 +282,12 @@ namespace DumpsterDynasty
 
         internal bool CanInteractWithResident(int slot) =>
             interactionSlot < 0 && slot >= 0 && slot < CrewCount && !IsTraveling(slot) &&
-            !IsPlacing && (crew[slot].Activity == Activity.Roam || crew[slot].Activity == Activity.InspectKeepsake);
+            !IsPlacing && (IsGreeting(slot) || crew[slot].Activity == Activity.Roam || crew[slot].Activity == Activity.InspectKeepsake);
 
         internal bool TryBeginResidentInteraction(int slot)
         {
             if (!CanInteractWithResident(slot)) return false;
+            StopGreeting(slot);
             StopKeepsake(slot);
             interactionSlot = slot;
             return true;
@@ -322,17 +327,25 @@ namespace DumpsterDynasty
             // Keep movement stable in the editor after pauses.
             float step = Mathf.Min(delta, 0.1f);
             for (int i = 0; i < CrewCount; i++) crew[i].PreviousStep = crew[i].Position;
+            TickGreeting(step);
             // The resident at home always continues their routine.
             for (int i = 0; i < CrewCount; i++)
                 if (!IsTraveling(i) && i != interactionSlot) TickCrew(i, step);
             TickTrips(step);
             for (int i = 0; i < CrewCount; i++) crew[i].UpdateWalk(step);
+            NoticeGreeting();
         }
 
         private void TickCrew(int i, float delta)
         {
             Raccoon raccoon = crew[i];
             TickKeepsakeWait(i, delta);
+            if (IsGreeting(i))
+            {
+                // Existing curiosity gets first choice when ready; its cooldown keeps running.
+                if (HasClothespin && keepsakeWait[i] <= 0) CancelGreeting();
+                else return;
+            }
             raccoon.Age += delta;
             if ((raccoon.Activity == Activity.Roam || raccoon.Activity == Activity.WalkToNest) &&
                 TryNoticeKeepsake(i)) return;

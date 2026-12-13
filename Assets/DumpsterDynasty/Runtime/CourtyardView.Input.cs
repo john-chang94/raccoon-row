@@ -18,6 +18,7 @@ namespace DumpsterDynasty
         {
             CancelResidentGesture(); CancelPlacementPointer(); CancelBuildingPointer();
             pointer.Cancel();
+            Model?.CancelGreeting();
             pressedButton = clickedButton = null; uiPointerOwned = false;
         }
 

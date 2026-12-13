@@ -56,3 +56,11 @@ John approved the bounded [Numbered Clothespin leisure beat](KeepsakeCuriosity.m
 ## December 12 Input System reliability continuation
 
 After acceptance of the keepsake/CS0414 checkpoint, the authorized [Input System migration](InputSystemMigration.md) replaces the shipped pointer sources and existing button input together in a separate candidate. Unity 6000.3.15f1 is unchanged; Input System 1.20.2 is pinned and the new backend is exclusive. No artwork, mechanics, timings, save schema or progression changes. John's active editor and earlier accepted worktrees remain unchanged; native/synthetic/physical evidence is distinguished in the checkpoint report.
+
+## December 13 passing-wave continuation
+
+From published `fa4c600bb3c15d288e75a0a9befc4a094cfeba32`, the isolated [passing-greeting checkpoint](PassingGreeting.md) implements John's approved occasional acknowledgement between nearby free roaming/homeward residents. It preserves routine age and navigation, gives keepsake and existing manual actions priority, and uses the accepted body/outfit/rigid-arm assets. No durable state, reward, relationship system, new furnishing, dependency or additional social mechanic is introduced. This is one bounded Living Community increment, not milestone completion or physical-device acceptance. No commit/push or distribution is part of this continuation.
+
+## December 13 first-visit clarity continuation
+
+Following acceptance of the passing greeting, [first-visit guidance](FirstVisitGuidance.md) addresses three observed gaps using the existing HUD: explicit already-added return amounts, unread-find focus in Collection, and a quiet Backlot-unlocked cue after Pip. The first goal, Stash preview/cancel, named returns and Nest/Pip actions retain their flow. No economy, save, art, input or progression rule changes; Sort remains optional. Fresh actual-scene 320/360 and isolated native simulator evidence are distinguished from fixture regression and pending hardware acceptance.

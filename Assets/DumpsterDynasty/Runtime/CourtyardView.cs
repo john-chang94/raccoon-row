@@ -46,7 +46,7 @@ namespace DumpsterDynasty
         private static readonly string RecruitAction = $"Welcome {CourtyardModel.RecruitName}  •  {CourtyardModel.RecruitCost} food";
         private static readonly string StashCostText = $"{CourtyardModel.SnackCost} scrap";
         private static readonly string SortCostText = $"{CourtyardModel.SortCost} scrap";
-        private static readonly string RecruitedStatus = $"{CourtyardModel.RecruitName} joined the yard";
+        private static readonly string RecruitedStatus = $"{CourtyardModel.RecruitName} joined • Apartment Backlot unlocked";
         private int hudScrap = -1, hudFood = -1, hudCrew = -1, hudCapacity = -1;
         private int hudSorted = -1;
         private bool hudFoundCap, hudReturnFoundCap, repainting;
@@ -302,7 +302,8 @@ namespace DumpsterDynasty
             {
                 var resident = Model.ResidentAt(slot);
                 Vector2 velocity = CourtyardProjection.Direction(resident.WalkVelocity);
-                if (Mathf.Abs(velocity.x) > 0.25f) projectedFacesLeft[slot] = velocity.x < 0;
+                if (Model.IsGreeting(slot)) projectedFacesLeft[slot] = Model.GreetingFacesLeft(slot);
+                else if (Mathf.Abs(velocity.x) > 0.25f) projectedFacesLeft[slot] = velocity.x < 0;
                 bool traveling = Model.IsTraveling(slot);
                 if (Model.IsResidentVisible(slot) && (slot != gestureSlot || residentGesture != ResidentGesture.Held))
                     AddActor(ref count, resident, PortraitFor(slot), slot, traveling);
@@ -716,6 +717,8 @@ namespace DumpsterDynasty
                 if (Model.UsesSharedBody(slot)) attachments.DrawOutfit(host, Model.OutfitAt(slot), sleeping ? "rest" : "eat", projectedFacesLeft[slot]);
                 else attachments.Draw(host, residentPoses, ResidentUv(ResidentPoseCell(slot, sleeping)), ClipFor(slot), sleeping ? "rest" : "eat", false);
             }
+            else if (!traveling && Model.IsGreeting(slot))
+                DrawGreeting(raccoon, slot);
             else if (!traveling && raccoon.Activity == CourtyardModel.Activity.InspectKeepsake)
                 DrawKeepsake(raccoon, slot);
             else if (sorting)
@@ -835,7 +838,7 @@ namespace DumpsterDynasty
             {
                 destinationsOpen = returnsOpen = false;
                 collectionOpen = !collectionOpen;
-                if (collectionOpen) { OpenRosterResident(0); CancelResidentGesture(); }
+                if (collectionOpen) { OpenCollection(); CancelResidentGesture(); }
                 buildOpen = false;
                 return;
             }
@@ -869,7 +872,11 @@ namespace DumpsterDynasty
             else if (repainting)
             {
                 string status = null;
-                if (Model.SortPlot >= 0)
+                if (Model.Recruit != null && Time.unscaledTime < recruitNoticeUntil)
+                    status = RecruitedStatus;
+                else if (Model.Recruit != null && !Model.HasClothespin && Model.TripAt(1) == null)
+                    status = "Apartment Backlot is open in Scavenge";
+                else if (Model.SortPlot >= 0)
                 {
                     if (hudSorted != Model.ItemsSorted)
                     {
@@ -879,8 +886,7 @@ namespace DumpsterDynasty
                     status = sortedText;
                 }
                 else if (Model.Recruit != null)
-                    status = Time.unscaledTime < recruitNoticeUntil ? RecruitedStatus :
-                        Model.CanBuildSort ? "Build a Sort Station for your crew" : null;
+                    status = Model.CanBuildSort ? "Build a Sort Station for your crew" : null;
                 else if (SuggestFirstScavenge)
                     status = "Scavenge for scrap to grow your yard";
                 else if (!tripActive && AwaitingFirstSnack)

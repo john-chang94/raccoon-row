@@ -105,6 +105,12 @@ Guidance should stay contextual and dismissible. The historical Gramps character
 
 After discovering the Numbered Clothespin, any eligible free resident may occasionally pause on valid open ground, lift a visual copy with a short bent paw, gently tilt it and return to idle. It is quiet curiosity, distinct from sorting. The find is shared Collection ownership, not an assigned item or a transfer from its original finder. Dispatch remains immediately eligible; pickup, reload and normal activity cancellation clear the transient pose. No new furnishing, interaction-point framework, resource, reward, tap control, save field or Collection behavior accompanies this beat. Preserve current outfit layers, body proportions, routes, unread finds and attributed returns. See [the local keepsake checkpoint](KeepsakeCuriosity.md) for cadence, review evidence and limitations.
 
+#### Approved passing greeting (December 13, 2026)
+
+John approved a brief occasional wave between two nearby free residents passing on open ground. One gives a small bent-paw wave and the other replies after a short delay. Keep their current routes and routine progress; do not summon residents, seek a partner, reserve a furnishing or synchronize the whole crew. Working, sleeping, traveling and player-held residents do not join. Existing keepsake availability has priority. This lightweight acknowledgement is explicitly interruptible by pickup of either participant, placement and manual dispatch: clear both sides immediately, preserve the other resident's routine, and avoid an immediate repeated greeting. This is the exception to the proposed general coordinated-interaction pickup protection below; it must not make existing manual actions wait.
+
+No relationship/stat system, reward, new building, item claim, save field, automatic dispatch or further social feature accompanies it. Preserve appearance layers, short natural anatomy, safe ground and existing save/route behavior. See [the bounded passing-wave checkpoint](PassingGreeting.md) for implementation, evidence and limitations. This adds one Living Community beat; it does not complete Milestone 3.
+
 #### 5.1.1 Approved recruit appearance and named roster (December 11, 2026)
 
 **Approved design; local implementation checkpoint in review.** John approved a shared base body and animation set for newly recruited residents. Their default starter outfit is the approved green neck bandana **and backpack**. Each is an independent removable, swappable cosmetic attachment; all accessories and attire must be replaceable rather than baked into the base body or animation frames.
@@ -306,6 +312,8 @@ Milestones are completion gates rather than calendar commitments. Work may overl
 | 9 — Beta, release and maintenance | TestFlight/Google Play testing, fresh/existing-save migration, performance, bug triage, release candidate, store submission and support plan. | Release checklist, feedback-driven balance and hardware evidence complete; owner authorizes distribution. |
 
 Automatic scavenging should be prototyped after manual concurrency is reliable (Milestone 2), with the final unlock, limits and offline policy chosen from vertical-slice tests and finalized before release. Connected-area design must be represented early in data and camera contracts, even if the second area is only a small navigation prototype in the slice. Cosmetics must be represented early in the art/data model before producing a large number of animation variants.
+
+**First-visit clarity continuation (December 13):** [First-visit guidance](FirstVisitGuidance.md) checks the current fresh-save flow through existing controls. Reproduced return-credit, new-find focus and post-Pip route-cue gaps are addressed with wording/focus only. Sort is optional; economy, manual dispatch and save contracts remain unchanged. This is bounded first-playable refinement, not completion of the vertical slice or hardware acceptance.
 
 **Living Community foundation (December 12):** The [activity-anchor audit](ActivityAnchors.md) retains the working current activity claims and adds lifecycle regression coverage. A reproduced overlapping-return gate preemption is corrected without new content or schema. This is a bounded Milestone 3 foundation, not completion of its leisure/social/population deliverables.
 

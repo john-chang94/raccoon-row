@@ -108,3 +108,7 @@ Follow a roaming and a resting resident through the gate. On unobstructed ground
 - Run `SaveContinuitySmoke.Run`, the existing Courtyard/loop, outfit, placement/building suites and `ResidentTimingSmoke.Run`. The latter now checks a second resident during and after reaction expiry; the deliberate global single-gesture gate is unchanged.
 - Use the current pinned editor's iOS support at `Unity-6000.3.15f1/PlaybackEngines/iOSSupport`; the older statements about an absent module were superseded by the verified build-4 and December 11 simulator exports. Native simulation still does not establish physical-device performance.
 - Record the exact source hash manifest, base SHA, disposable bundle/profile and observation method. See [Save continuity](SaveContinuity.md).
+
+## First-visit clarity checkpoint (December 13)
+
+Follow the [normal-input fresh-save acceptance](FirstVisitGuidance.md#repeatable-acceptance) at both 320×568 and 360×640, including first placement cancellation, the low-haul post-Pip frame after the welcome fades, explicit already-paid receipts, Collection New focus, two manual routes and reload. A high first haul leaves exactly two Scrap after Nest/Pip; the low haul leaves zero. Sort is never a prerequisite. Automated model fixtures and queued mouse/native simulator input must be labeled separately from physical touch evidence.

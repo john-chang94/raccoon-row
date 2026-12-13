@@ -92,6 +92,7 @@ namespace DumpsterDynasty
             if(!CanStartDestination(id)) return false;
             var definition=CourtyardBalance.Destination(id); int slot=FindTraveler();
             int reward=definition.RollScrap(roll()); // Lock before changing reservations/state.
+            StopGreeting(slot);
             StopKeepsake(slot);
             trips[DestinationIndex(id)] = new Trip { Id=nextMissionId++, DestinationId=id, ResidentSlot=slot,
                 Stage=TripStage.Departing, Remaining=definition.Seconds, Scrap=reward, routeIndex=GateApproach,

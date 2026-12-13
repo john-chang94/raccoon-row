@@ -69,10 +69,17 @@ namespace DumpsterDynasty
             DrawPanel(new Rect(14,131,332,33));
             if(repainting)
             {
-                string text=saveIssue?"Couldn't save your progress":recoveredBackup?"Recovered your last backup":
-                    Model.ReturnTrips>0 ? $"{Model.ReturnTrips} return{(Model.ReturnTrips==1?"":"s")} • +{Model.ReturnScrap} Scrap" : $"While away • +{Model.ReturnScrap} Scrap";
-                GUI.Label(new Rect(23,133,249,29),text,small);
-                if(Model.HasUnreadFind && !recoveredBackup && !saveIssue)GUI.Label(new Rect(185,133,84,29),"New find!",detailCentered);
+                if(saveIssue || recoveredBackup)
+                    GUI.Label(new Rect(23,133,249,29),saveIssue?"Couldn't save your progress":"Recovered your last backup",small);
+                else
+                {
+                    string title=Model.ReturnTrips>0 ? $"{Model.ReturnTrips} return{(Model.ReturnTrips==1?"":"s")} • added" : "While away • added";
+                    string amount=$"+{Model.ReturnScrap} Scrap"+(Model.ReturnFoundBottleCap?" • 1 Food":"");
+                    // Stay inside the existing strip, clear of its find cue and Details button.
+                    GUI.Label(new Rect(23,132,161,15),title,small);
+                    GUI.Label(new Rect(23,147,161,15),amount,small);
+                    if(Model.HasUnreadFind)GUI.Label(new Rect(185,133,84,29),"New find!",detailCentered);
+                }
             }
             if(!saveIssue && YardButton(new Rect(278,133,62,29),recoveredBackup?"OK":"Details"))
             {
