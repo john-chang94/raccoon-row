@@ -1,5 +1,7 @@
 # First playable acceptance
 
+Before a release, follow the [release startup gate](ReleaseStartup.md). Build 11 shipped an unbound Courtyard controller from a faulty import cache despite a successful compile/archive. Require the automatic scene/controller guard and visible normal release-equivalent launch, first tap, save migration and relaunch evidence.
+
 The accepted wooded-city environment and character art are frozen. Validate one continuous player loop before adding mechanics: autonomous home life, a player-built Snack Stash, a gate haul and discovery, Nest/Pip growth, optional sorting, then a useful and reliable return. See the [approved first-playable scope](CurrentScope.md) and the [development blueprint](Raccoon_Row_Development_Blueprint.md).
 
 ## Repeatable scene integration
