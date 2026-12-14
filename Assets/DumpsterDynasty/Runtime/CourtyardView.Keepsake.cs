@@ -9,13 +9,28 @@ namespace DumpsterDynasty
         public static void EvaluateKeepsakePose(float age, bool left, out Vector2 shoulder,
             out Vector2 elbow, out Vector2 paw, out float tilt)
         {
-            float lift = Mathf.SmoothStep(0, 1, age / .55f) *
-                Mathf.SmoothStep(0, 1, (CourtyardModel.KeepsakeSeconds - age) / .55f);
+            // Hold authored poses, then cut to the next one. The base body and feet
+            // remain identical; no smoothing, scaling or pursuit of a moving prop.
+            int frame = KeepsakePoseFrame(age);
             shoulder = new Vector2(-8, -23);
-            paw = Vector2.Lerp(new Vector2(-10, -15), new Vector2(0, -18), lift);
+            paw = frame == 0 || frame == 7 ? new Vector2(-10, -15) :
+                frame == 1 || frame == 6 ? new Vector2(-5, -17) : new Vector2(0, -18);
             elbow = SortingElbow(shoulder, paw);
-            tilt = lift * Mathf.Sin(Mathf.Clamp01((age - .55f) / 2.1f) * Mathf.PI * 2) * 12;
+            tilt = frame == 2 ? -8 : frame == 3 ? 7 : frame == 4 ? -4 : frame == 5 ? 4 : 0;
             if (left) { shoulder.x *= -1; elbow.x *= -1; paw.x *= -1; tilt *= -1; }
+        }
+
+        public static int KeepsakePoseFrame(float age) => age < .3f ? 0 : age < .6f ? 1 :
+            age < 1.1f ? 2 : age < 1.7f ? 3 : age < 2.3f ? 4 : age < 2.8f ? 5 : age < 3f ? 6 : 7;
+
+        public static Matrix4x4 KeepsakePropMatrix(Matrix4x4 canvas, Vector2 paw, float tilt)
+        {
+            // Post-multiply in the resident's canvas space. RotateAroundPivot first
+            // clears GUI.matrix and rotates in unclipped screen space: at phone DPI
+            // its pivot drifts away from the paw and sends the prop around an orbit.
+            Vector3 pivot = paw;
+            return canvas * Matrix4x4.TRS(pivot, Quaternion.Euler(0, 0, tilt), Vector3.one)
+                * Matrix4x4.Translate(-pivot);
         }
 
         private void DrawKeepsake(CourtyardModel.Raccoon resident, int slot)
@@ -34,7 +49,7 @@ namespace DumpsterDynasty
             var previous = GUI.matrix;
             try
             {
-                GUIUtility.RotateAroundPivot(tilt, paw);
+                GUI.matrix = KeepsakePropMatrix(previous, paw, tilt);
                 if (clothespin == null) clothespin = Resources.Load<Texture2D>("RaccoonRowNumberedClothespin");
                 if (clothespin != null)
                     GUI.DrawTextureWithTexCoords(new Rect(prop.x - 7 * scale, prop.y - 7 * scale, 14 * scale, 14 * scale),

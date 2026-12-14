@@ -40,70 +40,76 @@ namespace DumpsterDynasty
         }
         private void DrawDestinations()
         {
-            DrawPanel(new Rect(14,282,332,266));
-            if(repainting)
+            DrawPanel(new Rect(14, 282, 332, 342));
+            if (repainting)
             {
-                GUI.Label(new Rect(25,289,310,26),"Choose a scavenge",centered);
-                GUI.Label(new Rect(25,315,310,22),$"{Model.AvailableResidents} ready • {Model.ActiveTripCount}/2 trips active",detailCentered);
+                GUI.Label(new Rect(25, 292, 250, 28), "Choose a scavenge", tileTitle);
+                GUI.Label(new Rect(25, 320, 250, 20), $"{Model.AvailableResidents} ready • {Model.ActiveTripCount}/2 trips active", small);
             }
-            for(int i=0;i<2;i++)
+            if (YardButton(new Rect(282, 292, 54, 44), "Close")) { destinationsOpen = false; return; }
+            for (int i = 0; i < 2; i++)
             {
-                var d=i==0?CourtyardBalance.BackAlley:CourtyardBalance.Backlot;
-                var trip=Model.TripAt(i);bool unlocked=Model.DestinationUnlocked(d.Id);float y=343+i*98;
-                DrawPanel(new Rect(23,y,314,92));
-                if(repainting)
+                var d = i == 0 ? CourtyardBalance.BackAlley : CourtyardBalance.Backlot;
+                var trip = Model.TripAt(i); bool unlocked = Model.DestinationUnlocked(d.Id); float y = 351 + i * 126;
+                DrawUiSurface(new Rect(24, y, 312, 116), 1);
+                if (repainting)
                 {
-                    if(i==0)DrawBottleCap(34,y+13,28);else DrawClothespin(new Rect(32,y+11,32,32));
-                    GUI.Label(new Rect(73,y+5,251,22),d.Name,tileTitle);
-                    GUI.Label(new Rect(73,y+26,251,20),i==0?"12s • 1 resident • 2–4 Scrap":"24s • 1 resident • 2–3 Scrap",small);
-                    GUI.Label(new Rect(34,y+65,193,19),i==0?"The quick Scrap run":"Laundry lines & planters",small);
+                    if (i == 0) DrawBottleCap(34, y + 11, 30); else DrawClothespin(new Rect(33, y + 9, 32, 34));
+                    GUI.Label(new Rect(74, y + 7, 251, 22), d.Name, tileTitle);
+                    GUI.Label(new Rect(74, y + 30, 251, 20), i == 0 ? "12s • 2–4 Scrap" : "24s • 2–3 Scrap", small);
+                    GUI.Label(new Rect(34, y + 64, 180, 40), i == 0 ? "The quick Scrap run" : "Laundry lines\n& planters", small);
                 }
-                string label=!unlocked?"After Pip joins":trip!=null?"On this trip":Model.CanStartDestination(d.Id)?"Send":"Crew busy";
-                if(YardButton(new Rect(228,y+51,100,34),label,primary:true,enabled:Model.CanStartDestination(d.Id)) && Model.TryStartDestination(d.Id))
-                    destinationsOpen=false;
+                string label = !unlocked ? "After Pip" : trip != null ? "On this trip" : Model.CanStartDestination(d.Id) ? "Send" : "Crew busy";
+                if (YardButton(new Rect(225, y + 62, 101, 44), label, primary: true, enabled: Model.CanStartDestination(d.Id)) && Model.TryStartDestination(d.Id))
+                    destinationsOpen = false;
             }
         }
         private void DrawAwaySummary()
         {
-            if(!Model.HasReturnSummary && !recoveredBackup && !saveIssue)return;
-            DrawPanel(new Rect(14,131,332,33));
-            if(repainting)
+            // The detailed receipt replaces its compact summary, so paid rewards are shown once.
+            if (returnsOpen || (!Model.HasReturnSummary && !recoveredBackup && !saveIssue)) return;
+            float y = ReturnSummaryRect.y;
+            DrawPanel(ReturnSummaryRect);
+            if (repainting)
             {
-                if(saveIssue || recoveredBackup)
-                    GUI.Label(new Rect(23,133,249,29),saveIssue?"Couldn't save your progress":"Recovered your last backup",small);
+                if (saveIssue || recoveredBackup)
+                    GUI.Label(new Rect(24, y + 4, 247, 40), saveIssue ? "Couldn't save your progress" : "Recovered your last backup", small);
                 else
                 {
-                    string title=Model.ReturnTrips>0 ? $"{Model.ReturnTrips} return{(Model.ReturnTrips==1?"":"s")} • added" : "While away • added";
-                    string amount=$"+{Model.ReturnScrap} Scrap"+(Model.ReturnFoundBottleCap?" • 1 Food":"");
-                    // Stay inside the existing strip, clear of its find cue and Details button.
-                    GUI.Label(new Rect(23,132,161,15),title,small);
-                    GUI.Label(new Rect(23,147,161,15),amount,small);
-                    if(Model.HasUnreadFind)GUI.Label(new Rect(185,133,84,29),"New find!",detailCentered);
+                    string title = Model.ReturnDetails.Count == 1 ? ResidentName(Model.ReturnDetails[0].residentId) + " returned" :
+                        Model.ReturnTrips > 0 ? $"{Model.ReturnTrips} returns" : "While you were away";
+                    string amount = $"{Model.ReturnScrap} Scrap added" + (Model.ReturnFoundBottleCap ? " • 1 Food" : "") +
+                        (Model.HasUnreadFind ? " • New find" : "");
+                    GUI.Label(new Rect(24, y + 4, 247, 21), title, tileTitle);
+                    GUI.Label(new Rect(24, y + 25, 247, 20), amount, small);
                 }
             }
-            if(!saveIssue && YardButton(new Rect(278,133,62,29),recoveredBackup?"OK":"Details"))
+            if (!saveIssue && YardButton(new Rect(278, y + 4, 58, 44), recoveredBackup ? "OK" : "Details"))
             {
-                if(recoveredBackup)recoveredBackup=false;
-                else { returnsOpen=!returnsOpen;destinationsOpen=collectionOpen=buildOpen=false;CancelResidentGesture(); }
+                if (recoveredBackup) recoveredBackup = false;
+                else { returnsOpen = true; destinationsOpen = collectionOpen = buildOpen = false; CancelResidentGesture(); }
             }
         }
         private void DrawTripReturns()
         {
-            DrawPanel(new Rect(14,224,332,324));
-            if(repainting)
+            float height = 126 + Model.ReturnDetails.Count * 40 + (Model.ReturnAwayScrap > 0 ? 24 : 0);
+            float top = 624 - height;
+            DrawPanel(new Rect(14, top, 332, height));
+            if (repainting)
             {
-                GUI.Label(new Rect(25,230,220,25),"Back at the courtyard",tileTitle);
-                GUI.Label(new Rect(25,256,310,22),$"Already added: {Model.ReturnScrap} Scrap"+(Model.ReturnFoundBottleCap?" • 1 Food":""),small);
-                float y=286;
-                foreach(var r in Model.ReturnDetails)
+                GUI.Label(new Rect(25, top + 10, 310, 27), "Back at the courtyard", tileTitle);
+                GUI.Label(new Rect(25, top + 38, 310, 23), "Rewards already added" +
+                    (Model.ReturnFoundBottleCap ? " • 1 Food" : ""), small);
+                float y = top + 68;
+                foreach (var r in Model.ReturnDetails)
                 {
-                    GUI.Label(new Rect(25,y,310,18),$"{ResidentName(r.residentId)} • {RouteName(r.destinationId)}",small);
-                    GUI.Label(new Rect(25,y+17,310,18),ReceiptReward(r),detailCentered);
-                    y+=32;
+                    GUI.Label(new Rect(25, y, 310, 18), $"{ResidentName(r.residentId)} • {RouteName(r.destinationId)}", tileTitle);
+                    GUI.Label(new Rect(25, y + 18, 310, 18), ReceiptReward(r), small);
+                    y += 40;
                 }
-                if(Model.ReturnAwayScrap>0)GUI.Label(new Rect(25,517,310,22),$"While away: +{Model.ReturnAwayScrap} Scrap",small);
+                if (Model.ReturnAwayScrap > 0) GUI.Label(new Rect(25, y, 310, 22), $"While away: +{Model.ReturnAwayScrap} Scrap", small);
             }
-            if(YardButton(new Rect(268,231,68,31),"Done",primary:true)) { Model.AcknowledgeReturn();returnsOpen=false; }
+            if (YardButton(new Rect(24, 570, 312, 44), "Done", primary: true)) { Model.AcknowledgeReturn(); returnsOpen = false; }
         }
         private void DrawClothespin(Rect rect)
         {
@@ -117,10 +123,10 @@ namespace DumpsterDynasty
             DrawUiSurface(rect,1);
             if(owned) { if(backlot)DrawClothespin(new Rect(rect.x+12,rect.y+25,48,48));else DrawBottleCap(rect.x+14,rect.y+30,43); }
             else GUI.Label(new Rect(rect.x+12,rect.y+29,48,48),"?",heading);
-            GUI.Label(new Rect(rect.x+72,rect.y+10,230,23),backlot?"Apartment Backlot":"Back Alley",tileTitle);
-            GUI.Label(new Rect(rect.x+72,rect.y+35,230,23),owned?(backlot?CourtyardBalance.ClothespinName:CourtyardModel.FirstFindName):"An undiscovered keepsake",small);
-            GUI.Label(new Rect(rect.x+72,rect.y+64,230,36),owned?(backlot?"A painted seven. A lucky laundry day.":"A tiny piece of the big city."):
-                backlot?(Model.Recruit==null?"Opens when Pip joins":"Found on your first Backlot return"):"Found on your first Alley return",detailCentered);
+            GUI.Label(new Rect(rect.x+72,rect.y+10,230,23),owned?(backlot?CourtyardBalance.ClothespinName:CourtyardModel.FirstFindName):"Undiscovered find",tileTitle);
+            GUI.Label(new Rect(rect.x+72,rect.y+35,230,23),backlot?"Apartment Backlot":"Back Alley",small);
+            GUI.Label(new Rect(rect.x+72,rect.y+64,230,36),owned?(backlot?"A painted seven.\nA lucky laundry day.":"A tiny piece of the big city."):
+                backlot?(Model.Recruit==null?"Opens when Pip joins":"Your first Backlot return"):"Your first Alley return",small);
         }
     }
 }

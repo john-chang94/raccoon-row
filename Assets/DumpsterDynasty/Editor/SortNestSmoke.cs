@@ -101,9 +101,9 @@ public static class SortNestSmoke
             float age=frame*.01f;CourtyardView.EvaluateProjectedSortingPose(center,transfer,age,out Vector2 prop,out bool held,flip);
             Vector2 paw=CourtyardView.EvaluateSortingArm(foot/CourtyardProjection.ActorScale,prop/CourtyardProjection.ActorScale,age,held,out Vector2 shoulder,out Vector2 lean,flip);
             float span=Vector2.Distance(paw,shoulder);maximum=Mathf.Max(maximum,span);
-            Require(span<14.4f&&lean==Vector2.zero,"Compact pose approaches a straight arm or shifts planted body.");
+            Require(span<12f&&lean==Vector2.zero,"Compact pose approaches a straight arm or shifts planted body.");
             Require(!held||Vector2.Distance(paw*CourtyardProjection.ActorScale,prop)<.001f,"Shortened prop lost contact.");
         }
-        Debug.Log("RR_COMPACT_SORT_PASS both near-edge transfers/facings; max shoulder/paw span="+maximum+" of 16; zero body translation; full phase contact");
+        Debug.Log("RR_COMPACT_SORT_PASS both near-edge transfers/facings; max shoulder/paw span="+maximum+"; authored whole-arm cells; zero body translation; full phase contact");
     }
 }

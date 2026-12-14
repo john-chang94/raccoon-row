@@ -31,18 +31,24 @@ namespace DumpsterDynasty
             else GUI.DrawTexture(rect, PortraitFor(slot), ScaleMode.ScaleToFit, true);
         }
 
+        private bool OutfitChanged => outfitDraft != null &&
+            (outfitDraft.style != Model.OutfitAt(rosterSlot).style || outfitDraft.neck != Model.OutfitAt(rosterSlot).neck ||
+             outfitDraft.backpack != Model.OutfitAt(rosterSlot).backpack);
+
         private void DrawCollection()
         {
-            DrawPanel(new Rect(14, 224, 332, 324));
-            if (YardButton(new Rect(23, 233, 153, 36), "Crew", primary: collectionCrew)) collectionCrew = true;
-            if (YardButton(new Rect(183, 233, 154, 36), "Finds", primary: !collectionCrew)) { collectionCrew = false; Model.MarkFindsSeen(); }
+            DrawPanel(new Rect(14, 224, 332, 400));
+            if (repainting) GUI.Label(new Rect(25, 232, 248, 32), "Collection", heading);
+            if (YardButton(new Rect(282, 232, 54, 44), "Close")) { collectionOpen = false; return; }
+            if (YardButton(new Rect(24, 282, 152, 44), "Crew", primary: collectionCrew)) collectionCrew = true;
+            if (YardButton(new Rect(184, 282, 152, 44), "Finds", primary: !collectionCrew)) { collectionCrew = false; Model.MarkFindsSeen(); }
             if (!collectionCrew)
             {
-                Model.MarkFindsSeen(); // Also covers reopening directly onto the already-selected Finds tab.
+                Model.MarkFindsSeen();
                 if (repainting)
                 {
-                    DrawFindRow(new Rect(25, 282, 310, 112), false);
-                    DrawFindRow(new Rect(25, 405, 310, 112), true);
+                    DrawFindRow(new Rect(24, 338, 312, 112), false);
+                    DrawFindRow(new Rect(24, 460, 312, 112), true);
                 }
                 return;
             }
@@ -51,35 +57,36 @@ namespace DumpsterDynasty
             {
                 float x = 24 + slot * 106;
                 var outfit = Model.OutfitAt(slot);
-                var card = new Rect(x, 275, 100, 93);
+                var card = new Rect(x, 338, 100, 80);
                 if (PointerButton(card, "resident-" + slot, true)) OpenRosterResident(slot);
                 if (repainting) {
-                    DrawUiSurface(card, rosterSlot == slot ? 4 : 1);
-                    DrawOutfitPortrait(new Rect(x + 22, 278, 54, 58), slot, outfit);
-                    GUI.Label(new Rect(x, 337, 100, 28), outfit.name, centered);
+                    DrawUiSurface(card, rosterSlot == slot ? 2 : 1);
+                    DrawOutfitPortrait(new Rect(x + 25, 340, 50, 53), slot, outfit);
+                    GUI.Label(new Rect(x, 392, 100, 24), outfit.name, rosterSlot == slot ? lightCentered : centered);
                 }
             }
-            DrawOutfitPortrait(new Rect(37, 382, 76, 76), rosterSlot, outfitDraft);
+            DrawOutfitPortrait(new Rect(29, 436, 86, 86), rosterSlot, outfitDraft);
             bool shared = outfitDraft.style == CourtyardOutfits.Shared;
-            if (repainting) GUI.Label(new Rect(133, 376, 198, 26), shared ? "Outfit • " + outfitDraft.name : "Original look • " + outfitDraft.name, tileTitle);
+            if (repainting) GUI.Label(new Rect(128, 429, 202, 24), outfitDraft.name + "’s outfit", tileTitle);
             if (shared)
             {
-                if (YardButton(new Rect(132, 406, 198, 38), outfitDraft.neck == "" ? "Bandana: off" : "Bandana: on"))
+                if (YardButton(new Rect(128, 458, 208, 44), outfitDraft.neck == "" ? "Bandana: off" : "Bandana: on"))
                     outfitDraft.neck = outfitDraft.neck == "" ? CourtyardOutfits.Bandana : "";
-                if (YardButton(new Rect(132, 449, 198, 38), outfitDraft.backpack == "" ? "Backpack: off" : "Backpack: on"))
+                if (YardButton(new Rect(128, 510, 208, 44), outfitDraft.backpack == "" ? "Backpack: off" : "Backpack: on"))
                     outfitDraft.backpack = outfitDraft.backpack == "" ? CourtyardOutfits.Backpack : "";
             }
             else
             {
-                if (repainting) GUI.Label(new Rect(132, 405, 198, 37), "Your original look stays available", small);
-                if (YardButton(new Rect(132, 449, 198, 38), "Try starter outfit"))
+                if (repainting) GUI.Label(new Rect(128, 457, 208, 40), "Original look\nAlways available", small);
+                if (YardButton(new Rect(128, 510, 208, 44), "Try starter outfit"))
                 { outfitDraft.style = CourtyardOutfits.Shared; outfitDraft.neck = CourtyardOutfits.Bandana; outfitDraft.backpack = CourtyardOutfits.Backpack; }
             }
             if (shared && outfitDraft.originalStyle != CourtyardOutfits.Shared &&
-                YardButton(new Rect(23, 458, 100, 42), "Original look"))
+                YardButton(new Rect(24, 516, 96, 40), "Original look"))
             { outfitDraft.style = outfitDraft.originalStyle; outfitDraft.neck = outfitDraft.backpack = ""; }
-            if (YardButton(new Rect(23, 502, 100, 42), "Cancel")) OpenRosterResident(rosterSlot);
-            if (YardButton(new Rect(132, 502, 198, 42), "Save outfit", primary: true) && ApplyRosterOutfit()) OpenRosterResident(rosterSlot);
+            if (YardButton(new Rect(24, 570, 104, 44), "Reset", enabled: OutfitChanged)) OpenRosterResident(rosterSlot);
+            if (YardButton(new Rect(136, 570, 200, 44), OutfitChanged ? "Save outfit" : "Outfit saved", primary: true,
+                enabled: OutfitChanged) && ApplyRosterOutfit()) OpenRosterResident(rosterSlot);
         }
     }
 }

@@ -109,6 +109,24 @@ namespace DumpsterDynasty
                     GUI.DrawTextureWithTexCoords(host, textures[layer.texture], uv);
         }
 
+        // Sort-specific body/arms keep wearables in their original ordered layers. The
+        // old pose atlases remain untouched for approved gestures, keepsake and greeting.
+        public void DrawSortOutfit(Rect host, ResidentOutfit outfit, bool left, Texture2D contacts,
+            Rect bodyUv, Rect armUv)
+        {
+            if (!HasOutfitPose("sort0")) return;
+            int frame = outfitFrames["sort0"];
+            float x = (frame % 4) / 4f, y = 1 - (frame / 4 + 1) / 5f;
+            var uv = new Rect(left ? x + .25f : x, y, left ? -.25f : .25f, .2f);
+            foreach (var layer in outfitLayers)
+            {
+                if (!string.IsNullOrEmpty(layer.wearable) && layer.wearable != outfit.neck && layer.wearable != outfit.backpack) continue;
+                if (layer.texture == "RaccoonRowSharedBody") GUI.DrawTextureWithTexCoords(host, contacts, bodyUv);
+                else if (layer.texture == "RaccoonRowSharedArms") GUI.DrawTextureWithTexCoords(host, contacts, armUv);
+                else GUI.DrawTextureWithTexCoords(host, textures[layer.texture], uv);
+            }
+        }
+
         private static void DrawPart(Placement part)
         {
             var previous = GUI.matrix;

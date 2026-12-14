@@ -140,8 +140,8 @@ namespace DumpsterDynasty.Editor
                 "Existing coordinates or progress changed on projected restore.");
             Vector2 center = CourtyardModel.PlotCenter(Middle);
             CourtyardView.EvaluateProjectedSortingPose(center, 0, 0, out Vector2 source, out bool held);
-            Require(!held && Vector2.Distance(source, CourtyardProjection.ToScreen(center)) < .001f,
-                "Washer source is not registered to the projected tabletop.");
+            Require(!held && Vector2.Distance(source, CourtyardProjection.ToScreen(center) + new Vector2(4, 0)) < .001f,
+                "Washer source is not registered to the authored near-edge tray.");
             CourtyardView.EvaluateProjectedSortingPose(center, 0, 1.79f, out Vector2 end, out held);
             CourtyardView.EvaluateProjectedSortingPose(center, 1, 0, out Vector2 next, out _);
             Require(!held && Vector2.Distance(end, next) < .001f, "Projected sorting cycle jumps between trays.");
@@ -437,6 +437,7 @@ namespace DumpsterDynasty.Editor
                     Require(initialPaw == returnedPaw && initialLean == Vector2.zero && returnedLean == Vector2.zero,
                         "The sort pose did not recover to the standing baseline.");
                     Vector2 priorPaw = initialPaw;
+                    int priorPose = CourtyardView.SortingPoseFrame(0);
                     for (int step = 1; step <= 180; step++)
                     {
                         float age = step / 180f * CourtyardModel.SortSeconds;
@@ -444,9 +445,11 @@ namespace DumpsterDynasty.Editor
                         washer /= CourtyardProjection.ActorScale;
                         Vector2 paw = CourtyardView.EvaluateSortingArm(stance, washer, age, carrying,
                             out Vector2 shoulder, out Vector2 lean);
-                        Require((!carrying || paw == washer) && Vector2.Distance(paw, priorPaw) < 2f &&
-                            Vector2.Distance(shoulder, paw) <= 38f && lean.x >= -9f,
-                            "Sorting paw lost contact, jumped, or stretched beyond its working reach.");
+                        int pose = CourtyardView.SortingPoseFrame(age);
+                        Require((!carrying || paw == washer) && (pose != priorPose || paw == priorPaw) &&
+                            Vector2.Distance(paw, priorPaw) < 12f && Vector2.Distance(shoulder, paw) < 12f && lean == Vector2.zero,
+                            "Sorting lost contact, interpolated an authored hold, or exceeded its short bent reach: age=" + age + " phase=" + pose + "/" + priorPose + " step=" + Vector2.Distance(paw, priorPaw) + " span=" + Vector2.Distance(shoulder, paw) + " contact=" + Vector2.Distance(paw, washer));
+                        priorPose = pose;
                         priorPaw = paw;
                     }
                 }

@@ -1,6 +1,6 @@
 # Raccoon Row project instructions
 
-Read `Docs/Raccoon_Row_Development_Blueprint.md`, `Docs/CurrentScope.md`, `Docs/References/README.md` and the relevant art/geometry notes before changes. The four current December 2 mockups in `Docs/References/Mockups` govern the visual treatment; approved raccoon designs in `Docs/References/raccoons` govern character identity. Mockup controls, quantities and extra stages do not authorize gameplay scope.
+Read `Docs/Raccoon_Row_Development_Blueprint.md`, `Docs/CurrentScope.md`, `Docs/References/README.md` and the relevant art/geometry notes before changes. The four current December 2 mockups in `Docs/References/Mockups` govern the illustrated style, not an exact UI layout; John encourages evidence-based UI/UX improvements. Approved raccoon designs in `Docs/References/raccoons` govern character identity. Mockup controls, quantities and extra stages do not authorize gameplay scope.
 
 ## Asset and animation acceptance
 
@@ -16,3 +16,5 @@ Read `Docs/Raccoon_Row_Development_Blueprint.md`, `Docs/CurrentScope.md`, `Docs/
 ## Workspace and verification
 
 Preserve existing local work, including the balance contract and iOS encryption export hook. Keep the legacy Dumpster Dynasty project read-only. Stop Play Mode before editing scripts: the current nonserialized model is initialized in Awake and does not survive an in-place assembly reload. Restart through normal fresh Play Mode after compilation. Use actual portrait Courtyard Play Mode as the entry point; add native simulator touch verification when available and distinguish it from physical-device acceptance. Keep disposable profiles, generated candidates and evidence outside the checkout under the task evidence folder unless they are approved project assets. No commits, pushes, uploads or distribution builds unless separately authorized.
+
+- Follow the authored stepped animation rule in [Blueprint §5.1.3](Docs/Raccoon_Row_Development_Blueprint.md#513-authored-stepped-animation-approved-december-13-2026): review chronological poses and actual phone-scale contact before integration.

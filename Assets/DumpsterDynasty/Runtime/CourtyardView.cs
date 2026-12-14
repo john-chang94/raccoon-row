@@ -39,6 +39,7 @@ namespace DumpsterDynasty
         private static readonly Rect BittenCookie = new Rect(24, 113, 12, 12);
         private static readonly Rect Washer = new Rect(42, 113, 12, 12);
         private Texture2D sortingLimbs;
+        private Texture2D sortContacts;
         public const float SortingUpperArmLength = 8f, SortingForearmLength = 8f;
         private readonly ActorDraw[] drawOrder = new ActorDraw[7];
         public const int MobileTargetFrameRate = 60;
@@ -128,6 +129,7 @@ namespace DumpsterDynasty
             interactionPoses[1] = Resources.Load<Texture2D>("RaccoonRowOrangeInteraction");
             interactionPoses[2] = Resources.Load<Texture2D>("RaccoonRowPipInteraction");
             sortingLimbs = Resources.Load<Texture2D>("RaccoonRowSortingLimbs");
+            sortContacts = Resources.Load<Texture2D>("RaccoonRowSortContacts");
             projectedFurnishings = Resources.Load<Texture2D>("RaccoonRowProjectedFurnishings");
             TryLoadSavedCourtyard();
         }
@@ -246,11 +248,10 @@ namespace DumpsterDynasty
             // The environment covers the physical display before the safe-area HUD clip begins.
             // Its UVs retain the same world registration and scale on every aspect ratio.
             if (repainting) DrawYard(viewport);
-            GUI.BeginGroup(new Rect(0, 0, 360, 640));
             if (SaveLoadBlocked)
             {
                 DrawSaveLoadProblem();
-                GUI.EndGroup(); GUI.matrix = previous;
+                GUI.matrix = previous;
                 return;
             }
             // Refresh interactive hit regions on every GUI pass; decorative drawing needs only Repaint.
@@ -264,8 +265,12 @@ namespace DumpsterDynasty
                 DrawNestLip();
                 DrawCrew(); // Structures and residents share this depth queue.
                 if (Model.IsPlacing) DrawPlacementPreview();
+                // Pin the compact HUD to the safe area's top without moving the yard.
+                var yardMatrix = GUI.matrix;
+                GUI.matrix = yardMatrix * Matrix4x4.Translate(new Vector3(0, HudLift, 0));
                 DrawTop();
                 DrawScavenge();
+                GUI.matrix = yardMatrix;
             }
             if (repainting && residentGesture == ResidentGesture.Held) DrawHeldResident();
             if (repainting && Time.unscaledTime < blockedDropUntil) DrawBlockedLanding();
@@ -274,7 +279,6 @@ namespace DumpsterDynasty
             if (collectionOpen) DrawCollection();
             if (destinationsOpen) DrawDestinations();
             if (returnsOpen) DrawTripReturns();
-            GUI.EndGroup();
             GUI.matrix = previous;
             SaveIfChanged();
         }
@@ -408,6 +412,16 @@ namespace DumpsterDynasty
             GUI.matrix = saved;
         }
 
+        private static float HudLift
+        {
+            get
+            {
+                CanvasViewport(new Vector2(Screen.width, Screen.height), Screen.safeArea, out float scale, out _);
+                return -Mathf.Max(0, (Screen.safeArea.height / Mathf.Max(.001f, scale) - 640f) * .5f);
+            }
+        }
+        private static Rect ReturnSummaryRect => new Rect(14, 131 + HudLift, 332, 52);
+
         private void DrawTop()
         {
             DrawPanel(new Rect(14, 17, 332, 54));
@@ -526,19 +540,19 @@ namespace DumpsterDynasty
             Vector2 source = (sorted & 1) == 0 ? first : second;
             Vector2 destination = (sorted & 1) == 0 ? second : first;
             held = age >= SortPickup && age < SortSetDown;
-            float progress = Mathf.SmoothStep(0, 1, (age - SortPickup) / (SortSetDown - SortPickup));
-            washer = Vector2.Lerp(source, destination, progress) -
-                new Vector2(0, held ? 3f * Mathf.Sin(Mathf.PI * progress) : 0);
+            // Four authored silhouettes, held at the existing eight phase boundaries.
+            int pose = SortContactPose(age, sorted);
+            washer = pose == 0 ? (age < SortPickup ? source : destination) :
+                CourtyardProjection.ToScreen(center) + SortContactPoint(pose);
         }
 
         public static void SortingTrayPositions(Vector2 center, bool flipped, out Vector2 first, out Vector2 second)
         {
+            // The worker's approach remains on the same side in either saved bench facing.
+            // The working paw therefore stays on this reachable tabletop edge in both cases.
             Vector2 anchor = CourtyardProjection.ToScreen(center);
-            // Portable trays sit at the worker's reachable edge in either saved furnishing
-            // facing. The saved footprint and approach stay fixed; the prop is not a rig target
-            // across the bench. These contacts are on the corresponding mirrored tabletop.
-            first = anchor + (flipped ? new Vector2(16, -10) : new Vector2(0, 0));
-            second = anchor + (flipped ? new Vector2(22, -13) : new Vector2(7, 2));
+            first = anchor + SortContactPoint(1);
+            second = anchor + SortContactPoint(3);
         }
 
         private void DrawPlacementPreview()
@@ -565,24 +579,23 @@ namespace DumpsterDynasty
                 return;
             }
 
-            float progress = Mathf.SmoothStep(0, 1, (age - SortPickup) / (SortSetDown - SortPickup));
-            washer = Vector2.Lerp(source, destination, progress)
-                - new Vector2(0, 7f * Mathf.Sin(Mathf.PI * progress));
+            int frame = SortingPoseFrame(age);
+            washer = frame <= 2 ? source : frame == 3 ? source + (destination - source) / 3f - new Vector2(0, 6) :
+                frame == 4 ? center + new Vector2(0, -5) : destination;
         }
 
         public static Vector2 EvaluateSortingArm(Vector2 stance, Vector2 washer, float age, bool held,
             out Vector2 shoulder, out Vector2 lean, bool mirrored = false)
         {
-            float reach = held ? 1f : age < SortPickup ? Mathf.SmoothStep(0, 1, age / SortPickup) :
-                Mathf.SmoothStep(1, 0, (age - SortSetDown) / (CourtyardModel.SortSeconds - SortSetDown));
-            // Compact bent-arm poses use the approved body proportions. No torso slide or
-            // lengthening is needed to compensate for a distant prop contact.
-            float facing = mirrored ? -1f : 1f;
             lean = Vector2.zero;
-            shoulder = stance + lean + new Vector2(-8f * facing, -23f);
-            Vector2 restPaw = stance + new Vector2(mirrored ? 0f : -15f, -14);
-            return Vector2.Lerp(restPaw, washer, reach);
+            shoulder = stance + SortShoulderOffset(mirrored);
+            int frame = SortingPoseFrame(age);
+            return frame == 0 || frame == 7 ? stance + SortRestPawOffset(mirrored) : washer;
         }
+
+        // Authored pose boundaries, separate from the pickup/release input timings.
+        public static int SortingPoseFrame(float age) => age < .2f ? 0 : age < SortPickup ? 1 :
+            age < .6f ? 2 : age < .83f ? 3 : age < 1.06f ? 4 : age < SortSetDown ? 5 : age < 1.52f ? 6 : 7;
 
         // Solve the bend between two rigid authored segments. Neither sprite changes length or width.
         public static Vector2 SortingElbow(Vector2 shoulder, Vector2 paw, bool mirrored = false)
@@ -612,27 +625,8 @@ namespace DumpsterDynasty
             GUI.matrix = matrix;
         }
 
-        private void DrawSorter(CourtyardModel.Raccoon raccoon, int slot, Texture2D portrait)
-        {
-            Vector2 center = CourtyardModel.PlotCenter(Model.SortPlot);
-            float age = raccoon.ActivityAge, scale = CourtyardProjection.ActorScale;
-            bool mirrored = Model.SortFlipped;
-            Vector2 stance = CourtyardProjection.ToScreen(raccoon.Position);
-            EvaluateProjectedSortingPose(center, Model.ItemsSorted, age, out Vector2 washer, out bool held, mirrored);
-            Vector2 paw = EvaluateSortingArm(stance / scale, washer / scale, age, held,
-                out Vector2 shoulder, out Vector2 lean, mirrored);
-            Vector2 elbow = SortingElbow(shoulder, paw, mirrored) * scale;
-            paw *= scale;
-            shoulder *= scale;
-            if (residentPoses != null)
-            {
-                int bend = Mathf.RoundToInt(Mathf.Abs(lean.x) / 4.5f);
-                DrawResidentFigure(stance, ResidentFigureCell(slot, bend, true), mirrored, slot, CourtyardAttachments.Sort[bend]);
-            }
-            DrawSortingSegment(shoulder, elbow, 0);
-            DrawSortingSegment(elbow, paw, 1);
-            if (held) DrawFurnishing(Washer, CenteredArt(washer, 9, 6));
-        }
+        private void DrawSorter(CourtyardModel.Raccoon raccoon, int slot, Texture2D portrait) =>
+            DrawSortContact(raccoon, slot);
 
         private void DrawNest()
         {
@@ -756,7 +750,7 @@ namespace DumpsterDynasty
         private void DrawBottleCap(float x, float y, float size) =>
             DrawUiIcon(2, new Rect(x, y, size, size));
 
-        private enum YardIcon { None, Gate, Build, Find, Stash, Sort }
+        private enum YardIcon { None, Gate, Build, Find, Stash, Sort, Collection }
 
         // These fixed-rect controls do not rely on layout events. Keep the hit boxes and control
         // order on every event pass, and draw the icon and labels only when Unity repaints.
@@ -787,8 +781,8 @@ namespace DumpsterDynasty
             }
             else if (icon != YardIcon.None)
             {
-                DrawIcon(icon, rect.center.x - 11, rect.y + 3, 22, primary && enabled ? Cream : Ink);
-                GUI.Label(new Rect(rect.x, rect.y + 25, rect.width, rect.height - 27),
+                DrawIcon(icon, rect.center.x - 14, rect.y + 2, 28, primary && enabled ? Cream : Ink);
+                GUI.Label(new Rect(rect.x, rect.y + 29, rect.width, rect.height - 30),
                     label, primary && enabled ? lightCentered : centered);
             }
             else
@@ -801,7 +795,7 @@ namespace DumpsterDynasty
         private void DrawIcon(YardIcon icon, float x, float y, float w, Color ink)
         {
             int cell = icon == YardIcon.Gate ? 0 : icon == YardIcon.Build ? 1 : icon == YardIcon.Find ? 2 :
-                icon == YardIcon.Stash ? 3 : 4;
+                icon == YardIcon.Stash ? 3 : icon == YardIcon.Collection ? 7 : 4;
             DrawUiIcon(cell, new Rect(x, y, w, w));
         }
 
@@ -809,6 +803,8 @@ namespace DumpsterDynasty
         {
             if (Model.IsPlacing) { DrawPlacementActions(); return; }
             if (selectedBuilding != BuildingSelection.None) { DrawBuildingActions(); return; }
+            // Focused panels own their actions; the global dock cannot compete or click through.
+            if (collectionOpen || destinationsOpen || returnsOpen) return;
             DrawPanel(new Rect(14, 558, 332, 66));
             var scavenge = new Rect(23, 565, 101, 51);
             var build = new Rect(129, 565, 102, 51);
@@ -833,7 +829,7 @@ namespace DumpsterDynasty
                 return;
             }
 
-            if (YardButton(collection, collectionOpen ? "Close" : "Collection", YardIcon.Find,
+            if (YardButton(collection, collectionOpen ? "Close" : "Collection", YardIcon.Collection,
                 primary: collectionOpen))
             {
                 destinationsOpen = returnsOpen = false;

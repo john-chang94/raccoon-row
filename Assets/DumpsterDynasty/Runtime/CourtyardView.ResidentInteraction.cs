@@ -59,7 +59,7 @@ namespace DumpsterDynasty
 
         private bool ResidentInputBlocked(Vector2 point) =>
             !new Rect(0, 0, 360, 499).Contains(point) ||
-            ((Model.HasReturnSummary || recoveredBackup || saveIssue) && new Rect(14, 131, 332, 33).Contains(point));
+            ((Model.HasReturnSummary || recoveredBackup || saveIssue) && ReturnSummaryRect.Contains(point));
 
         // Match DrawCrew depth, including the later slot drawn on top at equal depth.
         // An ineligible foreground resident still occludes the one behind it.
